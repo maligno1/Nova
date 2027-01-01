@@ -29,7 +29,7 @@ Este seguimiento distingue lo implementado de lo que todavía está en desarroll
 
 - El compositor experimental puede crear una sesión Wayland anidada y gestionar superficies xdg-shell con búferes SHM.
 - Se procesa entrada básica de teclado y puntero; se pueden elevar y enfocar ventanas al hacer clic.
-- El instalador enumera discos completos sin escribir en ellos, permite seleccionar uno interactivamente y calcula y muestra rangos GPT UEFI (LBA inicial/final y tamaño) alineados a 1 MiB, preservando el espacio de metadatos GPT de respaldo. La conversión de sectores a bytes usa aritmética comprobada; las capacidades inválidas quedan como desconocidas y no sirven para generar un plan. Sigue siendo una vista previa no destructiva.
+- El instalador enumera discos completos sin escribir en ellos, permite seleccionar uno interactivamente y detecta el tamaño de sector lógico y calcula rangos GPT UEFI para discos 512n y 4Kn, con alineación de 1 MiB y reserva correcta de metadatos GPT secundarios. Muestra LBA inicial/final y tamaño de cada partición. La conversión de sectores a bytes usa aritmética comprobada; las capacidades inválidas quedan como desconocidas y no sirven para generar un plan. Sigue siendo una vista previa no destructiva.
 - El repositorio tiene workflows de GitHub Actions para calidad Rust y construcción de la ISO.
 
 ### Qué falta para NOVA OS 0.1
