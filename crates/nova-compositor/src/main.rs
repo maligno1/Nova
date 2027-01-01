@@ -253,7 +253,7 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                 );
             }
             WinitEvent::Input(InputEvent::PointerMotion { event }) => {
-                let location = state.pointer.current_location() + event.delta();
+                let location = state.pointer.current_location() + PointerMotionEvent::<winit::WinitInput>::delta(&event);
                 let under = state.surface_under(location);
                 let pointer = state.pointer.clone();
                 pointer.motion(
