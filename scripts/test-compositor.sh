@@ -78,7 +78,7 @@ for _ in $(seq 1 300); do
     sleep 0.1
 done
 
-if [[ ! -S "${XDG_RUNTIME_DIR}/${NOVA_WAYLAND_SOCKET}" ]] || ! grep -q "NOVA nested compositor started" "${LOG_FILE}" || ! grep -q "NOVA: first frame submitted" "${LOG_FILE}"; then
+if ! kill -0 "${COMPOSITOR_PID}" 2>/dev/null || ! grep -q "NOVA nested compositor started" "${LOG_FILE}" || ! grep -q "NOVA: first frame rendered" "${LOG_FILE}"; then
     echo "Compositor did not finish initialization and render its first frame in time." >&2
     exit 1
 fi
