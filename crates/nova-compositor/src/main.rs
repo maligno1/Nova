@@ -9,8 +9,8 @@ use std::{os::unix::io::OwnedFd, sync::Arc, time::Instant};
 use smithay::{
     backend::{
         input::{
-            AbsolutePositionEvent, Event, InputEvent, KeyboardKeyEvent, PointerButtonEvent,
-            PointerMotionEvent,
+            AbsolutePositionEvent, Axis, AxisSource, Event, InputEvent, KeyboardKeyEvent,
+            PointerAxisEvent, PointerButtonEvent, PointerMotionEvent,
         },
         renderer::{Color32F, Frame, Renderer, gles::GlesRenderer, utils::draw_render_elements},
         winit::{self, WinitEvent},
@@ -20,7 +20,7 @@ use smithay::{
     input::{
         Seat, SeatHandler, SeatState,
         keyboard::{FilterResult, XkbConfig},
-        pointer::{ButtonEvent, MotionEvent, PointerHandle},
+        pointer::{AxisFrame, ButtonEvent, MotionEvent, PointerHandle},
     },
     reexports::wayland_server::{Display, protocol::wl_seat},
     utils::{Logical, Point, Rectangle, SERIAL_COUNTER, Size, Transform},
@@ -333,6 +333,44 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                         time: Event::<winit::WinitInput>::time_msec(&event),
                     },
                 );
+                pointer.frame(&mut state);
+            }
+            WinitEvent::Input(InputEvent::PointerAxis { event }) => {
+                let source = event.source();
+                let horizontal = event.amount(Axis::Horizontal).unwrap_or_else(|| {
+                    event.amount_v120(Axis::Horizontal).unwrap_or(0.0) * 15.0 / 120.0
+                });
+                let vertical = event.amount(Axis::Vertical).unwrap_or_else(|| {
+                    event.amount_v120(Axis::Vertical).unwrap_or(0.0) * 15.0 / 120.0
+                });
+                let horizontal_v120 = event.amount_v120(Axis::Horizontal);
+                let vertical_v120 = event.amount_v120(Axis::Vertical);
+
+                let mut frame = AxisFrame::new(Event::<winit::WinitInput>::time_msec(&event))
+                    .source(source);
+                if horizontal != 0.0 {
+                    frame = frame.value(Axis::Horizontal, horizontal);
+                    if let Some(value) = horizontal_v120 {
+                        frame = frame.v120(Axis::Horizontal, value as i32);
+                    }
+                }
+                if vertical != 0.0 {
+                    frame = frame.value(Axis::Vertical, vertical);
+                    if let Some(value) = vertical_v120 {
+                        frame = frame.v120(Axis::Vertical, value as i32);
+                    }
+                }
+                if source == AxisSource::Finger {
+                    if event.amount(Axis::Horizontal) == Some(0.0) {
+                        frame = frame.stop(Axis::Horizontal);
+                    }
+                    if event.amount(Axis::Vertical) == Some(0.0) {
+                        frame = frame.stop(Axis::Vertical);
+                    }
+                }
+
+                let pointer = state.pointer.clone();
+                pointer.axis(&mut state, frame);
                 pointer.frame(&mut state);
             }
             WinitEvent::Input(InputEvent::PointerButton { event }) => {
