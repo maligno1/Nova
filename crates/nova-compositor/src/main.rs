@@ -346,7 +346,10 @@ impl NovaState {
         let next_index = current_index.map_or(0, |index| (index + 1) % windows.len());
         if let Some(toplevel) = windows[next_index].toplevel() {
             self.focus_window(toplevel.wl_surface().clone(), SERIAL_COUNTER.next_serial());
-            tracing::info!(index = next_index, "NOVA: switched keyboard focus with Alt+Tab");
+            tracing::info!(
+                index = next_index,
+                "NOVA: switched keyboard focus with Alt+Tab"
+            );
         }
     }
     fn close_focused_window(&self) {
