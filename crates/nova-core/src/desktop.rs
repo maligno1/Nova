@@ -221,7 +221,7 @@ mod tests {
         state.set_launcher_query("org.nova.files");
         assert_eq!(state.launcher_results()[0].name, "Archivos");
         state.set_launcher_query("no existe");
-        assert!(state.launcher_results().is_empty());
+        assert_eq!(state.launcher_results(), Vec::new());
     }
 
     #[test]
