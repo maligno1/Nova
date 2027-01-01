@@ -12,7 +12,11 @@ fn main() {
                 let gib = device.size_bytes / 1_073_741_824;
                 let tenths = (device.size_bytes % 1_073_741_824) * 10 / 1_073_741_824;
                 let model = device.model.as_deref().unwrap_or("model unavailable");
-                let removable = if device.removable { "removable" } else { "fixed/unknown" };
+                let removable = if device.removable {
+                    "removable"
+                } else {
+                    "fixed/unknown"
+                };
                 println!(
                     "{}  {gib}.{tenths} GiB  {}  {}  {}",
                     device.device_path.display(),
