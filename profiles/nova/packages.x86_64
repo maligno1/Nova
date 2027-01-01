@@ -23,4 +23,3 @@ networkmanager
 sudo
 polkit
 git
-rust
