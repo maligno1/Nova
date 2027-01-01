@@ -56,6 +56,9 @@ impl std::error::Error for PlanError {}
 
 impl InstallPlan {
     /// Validate the proposed layout without opening or changing the device.
+    ///
+    /// # Errors
+    /// Returns a [`PlanError`] when the device path, capacity, or partition sizes are invalid.
     pub fn validate(&self) -> Result<(), PlanError> {
         if !is_direct_dev_node(&self.target.device_path) {
             return Err(PlanError::InvalidDevicePath);
