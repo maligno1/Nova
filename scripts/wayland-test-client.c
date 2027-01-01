@@ -204,8 +204,8 @@ int main(void) {
     }
     xdg_wm_base_add_listener(client.wm_base, &wm_listener, &client);
     wl_seat_add_listener(client.seat, &seat_listener, &client);
-    if (wl_display_roundtrip(client.display) < 0 || !client.pointer) {
-        fprintf(stderr, "NOVA seat did not advertise pointer capability\\n");
+    if (wl_display_roundtrip(client.display) < 0 || !client.pointer || !client.keyboard) {
+        fprintf(stderr, "NOVA seat did not advertise pointer and keyboard capabilities\\n");
         return 8;
     }
 
@@ -267,11 +267,20 @@ int main(void) {
     }
     puts("NOVA_TEST_POINTER_BUTTON");
     fflush(stdout);
+    while (!client.key_pressed) {
+        if (wl_display_dispatch(client.display) < 0) {
+            fprintf(stderr, "Wayland connection closed before keyboard input arrived\\n");
+            return 10;
+        }
+    }
+    puts("NOVA_TEST_KEYBOARD_KEY");
+    fflush(stdout);
 
     wl_buffer_destroy(buffer);
     wl_shm_pool_destroy(pool);
     munmap(pixels, size);
     close(fd);
+    wl_keyboard_destroy(client.keyboard);
     wl_pointer_destroy(client.pointer);
     wl_seat_destroy(client.seat);
     xdg_toplevel_destroy(client.toplevel);
