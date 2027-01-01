@@ -196,6 +196,17 @@ if ! grep -q "NOVA_TEST_KEYBOARD_KEY" "${RUNTIME_DIR}/client-two.log"; then
     echo "Second Wayland toplevel did not receive keyboard focus after click-to-raise." >&2
     cat "${RUNTIME_DIR}/client-one.log" "${RUNTIME_DIR}/client-two.log" >&2; cat "${LOG_FILE}" >&2; exit 1
 fi
+# Alt+left-drag moves the focused toplevel without losing pointer delivery.
+xdotool mousemove --window "${WINDOW_ID}" 100 100 keydown alt mousedown 1
+xdotool mousemove --window "${WINDOW_ID}" 150 150 mouseup 1 keyup alt
+for _ in $(seq 1 50); do
+    if grep -q "NOVA: moved window with Alt+left drag" "${LOG_FILE}"; then break; fi
+    sleep 0.1
+done
+if ! grep -q "NOVA: moved window with Alt+left drag" "${LOG_FILE}"; then
+    echo "Alt+left-drag did not relocate the focused window." >&2
+    cat "${RUNTIME_DIR}/client-one.log" "${RUNTIME_DIR}/client-two.log" >&2; cat "${LOG_FILE}" >&2; exit 1
+fi
 # Alt+F4 is handled by NOVA and must be translated to xdg_toplevel.close.
 xdotool key alt+F4
 for _ in $(seq 1 50); do
