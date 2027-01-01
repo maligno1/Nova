@@ -24,7 +24,7 @@ use smithay::{
     desktop::{Space, Window, WindowSurfaceType},
     input::{
         Seat, SeatHandler, SeatState,
-        keyboard::{FilterResult, XkbConfig, KeyState},
+        keyboard::{FilterResult, KeyState, XkbConfig},
         pointer::{ButtonEvent, MotionEvent, PointerHandle},
     },
     reexports::wayland_server::{Display, protocol::wl_seat},
@@ -178,11 +178,19 @@ impl SeatHandler for NovaState {
 }
 
 impl NovaState {
-    fn surface_under(&self, location: Point<f64, Logical>) -> Option<(WlSurface, Point<f64, Logical>)> {
-        self.space.element_under(location).and_then(|(window, window_location)| {
-            window.surface_under(location - window_location.to_f64(), WindowSurfaceType::ALL)
-                .map(|(surface, surface_location)| (surface, (surface_location + window_location).to_f64()))
-        })
+    fn surface_under(
+        &self,
+        location: Point<f64, Logical>,
+    ) -> Option<(WlSurface, Point<f64, Logical>)> {
+        self.space
+            .element_under(location)
+            .and_then(|(window, window_location)| {
+                window
+                    .surface_under(location - window_location.to_f64(), WindowSurfaceType::ALL)
+                    .map(|(surface, surface_location)| {
+                        (surface, (surface_location + window_location).to_f64())
+                    })
+            })
     }
 }
 
@@ -233,8 +241,7 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
     );
 
     loop {
-        let status = winit.dispatch_new_events(|event| {
-            match event {
+        let status = winit.dispatch_new_events(|event| match event {
                 WinitEvent::Input(InputEvent::Keyboard { event }) => {
                     keyboard.input::<(), _>(
                         &mut state,
@@ -273,7 +280,9 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                         &mut state,
                         &ButtonEvent {
                             button: event.button_code(),
-                            state: state_button.try_into().expect("valid pointer button state"),
+                            state: state_button
+                                .try_into()
+                                .expect("valid pointer button state"),
                             serial,
                             time: event.time_msec(),
                         },
@@ -281,7 +290,7 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                     pointer.frame(&mut state);
                 }
                 _ => {}
-            }
+            _ => {}
         });
 
         if let ::winit::platform::pump_events::PumpStatus::Exit(_) = status {
