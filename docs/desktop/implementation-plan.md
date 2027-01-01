@@ -31,7 +31,7 @@ Shell surfaces should use Wayland layer-shell where supported, with a documented
 
 1. Pin Smithay 0.7.1 and document enabled Cargo features.
 2. Bring up a nested Wayland compositor and verify it creates a socket and accepts a test client.
-3. Add xdg-shell toplevel lifecycle, focus and keyboard/pointer input. Basic nested toplevel registration/unmapping on destroy and pointer motion/click forwarding and keyboard input forwarding are implemented. CI uses a real C Wayland client to create an xdg toplevel, receive configure, attach a wl_shm buffer, then confirms an injected pointer click and keyboard key reach the focused client. Visible presentation remains unverified.
+3. Add xdg-shell toplevel lifecycle, focus and keyboard/pointer input. Basic nested toplevel registration/unmapping on destroy and pointer motion/click forwarding and keyboard input forwarding are implemented. CI uses a real C Wayland client to create an xdg toplevel, receive configure, attach a wl_shm buffer, then confirms an injected pointer click and keyboard key reach the focused client. CI validates input and window lifecycle; the renderer now obtains positioned/z-ordered elements from Smithay Space, but visible presentation and multi-window behavior still need a dedicated visual test.
 4. Add NOVA shell surfaces and application launching.
 5. Add DRM/udev backend and session management.
 6. Package the compositor, shell and session into Archiso.
