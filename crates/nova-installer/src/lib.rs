@@ -3,8 +3,8 @@
 pub mod plan;
 pub use plan::{InstallPlan, InstallTarget, PlanError, MIN_EFI_BYTES, MIN_ROOT_BYTES};
 
-//! This module deliberately does not open block devices for writing and does
-//! not execute partitioning, formatting, or mount commands.
+// This module deliberately does not open block devices for writing and does
+// not execute partitioning, formatting, or mount commands.
 
 use std::{
     fs, io,
