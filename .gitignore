@@ -4,3 +4,4 @@
 /work
 *.iso
 *.log
+/profiles/nova/airootfs/usr/local/bin/nova-doctor
