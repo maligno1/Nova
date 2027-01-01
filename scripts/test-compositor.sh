@@ -6,6 +6,7 @@ COMPOSITOR="${1:-${ROOT_DIR}/target/release/nova-compositor}"
 RUNTIME_DIR="$(mktemp -d)"
 XVFB_DISPLAY="${NOVA_XVFB_DISPLAY:-:99}"
 LOG_FILE="${RUNTIME_DIR}/compositor.log"
+INFO_FILE="${RUNTIME_DIR}/wayland-info.txt"
 COMPOSITOR_PID=""
 XVFB_PID=""
 
@@ -71,5 +72,12 @@ if [[ ! -S "${XDG_RUNTIME_DIR}/${NOVA_WAYLAND_SOCKET}" ]]; then
     exit 1
 fi
 
-WAYLAND_DISPLAY="${NOVA_WAYLAND_SOCKET}" timeout 15s wayland-info >/dev/null
-echo "NOVA nested compositor smoke test passed: Wayland client connected and completed protocol discovery."
+WAYLAND_DISPLAY="${NOVA_WAYLAND_SOCKET}" timeout 15s wayland-info >"${INFO_FILE}"
+for interface in wl_compositor wl_shm wl_seat xdg_wm_base; do
+    if ! grep -q "interface: .${interface}." "${INFO_FILE}"; then
+        echo "Required Wayland global was not advertised: ${interface}" >&2
+        cat "${INFO_FILE}" >&2
+        exit 1
+    fi
+done
+echo "NOVA nested compositor smoke test passed: client connected; wl_compositor, wl_shm, wl_seat and xdg_wm_base are available."
