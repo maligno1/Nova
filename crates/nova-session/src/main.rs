@@ -8,8 +8,8 @@ fn main() -> ExitCode {
     let config = SessionConfig::default();
     eprintln!("NOVA session configuration: {config:?}");
 
-    let compositor = std::env::var_os("NOVA_COMPOSITOR")
-        .unwrap_or_else(|| "nova-compositor".into());
+    let compositor =
+        std::env::var_os("NOVA_COMPOSITOR").unwrap_or_else(|| "nova-compositor".into());
     eprintln!("NOVA session: starting {}", compositor.to_string_lossy());
 
     match Command::new(&compositor).status() {
