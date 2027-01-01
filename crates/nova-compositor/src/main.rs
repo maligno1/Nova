@@ -284,22 +284,23 @@ impl NovaState {
         let Some(resize) = self.window_resize.as_ref() else {
             return;
         };
-        let delta = Point::<f64, Logical>::from((
-            pointer_location.x - resize.pointer_origin.x,
-            pointer_location.y - resize.pointer_origin.y,
-        ))
-        .to_i32_round::<i32>();
-        let (size, location) = resized_window_geometry(
-            resize.initial_size,
+        let (surface, window, pointer_origin, window_origin, initial_size, edges) = (
+            resize.surface.clone(),
+            resize.window.clone(),
+            resize.pointer_origin,
             resize.window_origin,
-            delta,
+            resize.initial_size,
             resize.edges,
         );
-        resize
-            .surface
-            .with_pending_state(|state| state.size = Some(size));
-        resize.surface.send_configure();
-        let window = resize.window.clone();
+        let delta = Point::<f64, Logical>::from((
+            pointer_location.x - pointer_origin.x,
+            pointer_location.y - pointer_origin.y,
+        ))
+        .to_i32_round::<i32>();
+        let (size, location) =
+            resized_window_geometry(initial_size, window_origin, delta, edges);
+        surface.with_pending_state(|state| state.size = Some(size));
+        surface.send_configure();
         self.space.map_element(window.clone(), location, false);
         self.update_managed_window_location(&window, location);
     }
@@ -308,18 +309,20 @@ impl NovaState {
         let Some(drag) = self.window_drag.as_ref() else {
             return;
         };
+        let (window, pointer_origin, window_origin) =
+            (drag.window.clone(), drag.pointer_origin, drag.window_origin);
 
         let delta = Point::<f64, Logical>::from((
-            pointer_location.x - drag.pointer_origin.x,
-            pointer_location.y - drag.pointer_origin.y,
+            pointer_location.x - pointer_origin.x,
+            pointer_location.y - pointer_origin.y,
         ))
         .to_i32_round::<i32>();
         let target = Point::<i32, Logical>::from((
-            drag.window_origin.x + delta.x,
-            drag.window_origin.y + delta.y,
+            window_origin.x + delta.x,
+            window_origin.y + delta.y,
         ));
-        self.space.map_element(drag.window.clone(), target, false);
-        self.update_managed_window_location(&drag.window, target);
+        self.space.map_element(window.clone(), target, false);
+        self.update_managed_window_location(&window, target);
         tracing::info!(
             x = target.x,
             y = target.y,
@@ -772,7 +775,10 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
 
 fn workspace_from_keycode(key_code: u32) -> Option<usize> {
     match key_code {
-        67..=70 => Some((key_code - 67) as usize),
+        67 => Some(0),
+        68 => Some(1),
+        69 => Some(2),
+        70 => Some(3),
         _ => None,
     }
 }
