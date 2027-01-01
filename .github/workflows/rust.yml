@@ -13,7 +13,7 @@ jobs:
       - name: Install Smithay native build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwayland-dev libxkbcommon-dev libegl1-mesa-dev libgles2-mesa-dev libx11-dev libxkbcommon-x11-dev
+          sudo apt-get install -y libwayland-dev libxkbcommon-dev libegl1-mesa-dev libgles2-mesa-dev libx11-dev libxkbcommon-x11-dev xvfb wayland-utils
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
@@ -28,3 +28,5 @@ jobs:
         run: cargo test --workspace
       - name: Check release build
         run: cargo build --workspace --release
+      - name: Smoke-test nested Wayland compositor
+        run: bash scripts/test-compositor.sh
