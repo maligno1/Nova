@@ -119,7 +119,7 @@ impl XdgShellHandler for NovaState {
         &mut self,
         _surface: PopupSurface,
         _seat: wl_seat::WlSeat,
-        serial: smithay::utils::Serial,
+        _serial: smithay::utils::Serial,
     ) {
     }
     fn reposition_request(
@@ -134,7 +134,7 @@ impl XdgShellHandler for NovaState {
         &mut self,
         surface: ToplevelSurface,
         _seat: wl_seat::WlSeat,
-        _serial: smithay::utils::Serial,
+        serial: smithay::utils::Serial,
         edges: xdg_toplevel::ResizeEdge,
     ) {
         if self.last_pointer_button != Some((serial, 0x110)) {
