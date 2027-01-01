@@ -9,5 +9,10 @@ repository.workspace = true
 name = "nova-compositor"
 path = "src/main.rs"
 
+[dependencies]
+smithay = { version = "=0.7.1", default-features = false, features = ["backend_winit", "renderer_gl", "wayland_frontend"] }
+winit = { version = "0.30", default-features = false, features = ["wayland", "wayland-dlopen", "x11", "rwh_06"] }
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
 [lints]
 workspace = true
