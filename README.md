@@ -4,7 +4,7 @@ NOVA OS is an AMD x86-64 Linux distribution built around an original desktop env
 
 The long-term goal is a Wayland-native desktop with a first-party compositor and shell, HDR10 and VRR support, and a complete installable ISO based on Arch Linux.
 
-> **Status:** Experimental engineering prototype. The Rust workspace includes a Smithay/Winit nested Wayland compositor. CI creates a real xdg-shell toplevel, attaches a shared-memory buffer, injects host pointer and keyboard events and checks client/toplevel teardown; the Xvfb test skips the final EGL host-window swap. It is not yet a complete desktop: full window lifecycle/stacking, the NOVA shell, native DRM/KMS session, and live-ISO integration remain in development; basic nested pointer motion and click forwarding are implemented. No HDR/VRR or installer support is claimed.
+> **Status:** Experimental engineering prototype. The Rust workspace includes a Smithay/Winit nested Wayland compositor. CI creates a real xdg-shell toplevel, attaches a shared-memory buffer, injects host pointer and keyboard events and checks client/toplevel teardown; the Xvfb test skips the final EGL host-window swap. It now renders mapped windows through Smithay Space (including their positions and stacking order), offsets newly opened windows and raises/focuses a window when clicked. It is not yet a complete desktop: full window lifecycle/stacking, the NOVA shell, native DRM/KMS session, and live-ISO integration remain in development; basic nested pointer motion and click forwarding are implemented. No HDR/VRR or installer support is claimed.
 
 ## Principles
 
