@@ -31,7 +31,7 @@ Shell surfaces should use Wayland layer-shell where supported, with a documented
 
 1. Pin Smithay 0.7.1 and document enabled Cargo features.
 2. Bring up a nested Wayland compositor and verify it creates a socket and accepts a test client.
-3. Add xdg-shell toplevel lifecycle, focus and keyboard/pointer input. Basic nested toplevel registration/unmapping on destroy and pointer motion/click forwarding and keyboard input forwarding are implemented. CI uses a real C Wayland client to create an xdg toplevel, receive configure, attach a wl_shm buffer, then confirms an injected pointer click and keyboard key reach the focused client. CI validates input and window lifecycle; the renderer now obtains positioned/z-ordered elements from Smithay Space, but visible presentation and multi-window behavior still need a dedicated visual test.
+3. Add xdg-shell toplevel lifecycle, focus and keyboard/pointer input. Basic nested toplevel registration/unmapping on destroy and pointer motion/click forwarding, keyboard input forwarding and pointer-axis scroll forwarding are implemented. CI uses a real C Wayland client to create an xdg toplevel, receive configure, attach a wl_shm buffer, then confirms an injected pointer click and keyboard key reach the focused client. CI validates input and window lifecycle; the renderer now obtains positioned/z-ordered elements from Smithay Space, but visible presentation and multi-window behavior still need a dedicated visual test.
 4. Add NOVA shell surfaces and application launching.
 5. Add DRM/udev backend and session management.
 6. Package the compositor, shell and session into Archiso.
@@ -39,7 +39,7 @@ Shell surfaces should use Wayland layer-shell where supported, with a documented
 
 ## Acceptance criteria
 
-Current verified baseline: CI builds the compositor, starts it under Xvfb/software rendering, checks required globals, then runs a real C Wayland client through xdg-shell configure, wl_shm buffer attach/commit and disconnect. The Xvfb test sets NOVA_TEST_SKIP_SWAP=1 because this runner's EGL/X11 swap path returns EGL_BAD_SURFACE; the renderer still binds and renders, but CI does not verify presentation to the host window. Pointer click and keyboard key delivery are verified with xdotool; real hardware output remains unverified.\n\nA prototype is only called functionally interactive when:
+Current verified baseline: CI builds the compositor, starts it under Xvfb/software rendering, checks required globals, then runs a real C Wayland client through xdg-shell configure, wl_shm buffer attach/commit and disconnect. The Xvfb test sets NOVA_TEST_SKIP_SWAP=1 because this runner's EGL/X11 swap path returns EGL_BAD_SURFACE; the renderer still binds and renders, but CI does not verify presentation to the host window. Pointer click and keyboard key delivery are verified with xdotool; scroll-axis forwarding is implemented but does not yet have a dedicated integration assertion. Real hardware output remains unverified.\n\nA prototype is only called functionally interactive when:
 - It starts without panic and reports the selected backend.
 - A Wayland client can connect, create a toplevel and display a window.
 - Keyboard and pointer input reach the correctly focused client.
