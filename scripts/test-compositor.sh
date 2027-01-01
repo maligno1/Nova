@@ -150,22 +150,42 @@ if [[ -z "${WINDOW_ID}" ]]; then
     exit 1
 fi
 xdotool windowfocus --sync "${WINDOW_ID}"
-xdotool mousemove --window "${WINDOW_ID}" 100 100 click 1
+# The first toplevel starts at (0,0); the second is staggered by 48 logical px.
+# Click each non-overlapping exposed area to verify independent focus/input.
+xdotool mousemove --window "${WINDOW_ID}" 20 20 click 1
 for _ in $(seq 1 50); do
-    if grep -q "NOVA_TEST_POINTER_BUTTON" "${RUNTIME_DIR}/client-one.log" "${RUNTIME_DIR}/client-two.log"; then break; fi
+    if grep -q "NOVA_TEST_POINTER_BUTTON" "${RUNTIME_DIR}/client-one.log"; then break; fi
     sleep 0.1
 done
-if ! grep -q "NOVA_TEST_POINTER_BUTTON" "${RUNTIME_DIR}/client-one.log" "${RUNTIME_DIR}/client-two.log"; then
-    echo "Neither Wayland client received the injected pointer button." >&2
+if ! grep -q "NOVA_TEST_POINTER_BUTTON" "${RUNTIME_DIR}/client-one.log"; then
+    echo "First Wayland toplevel did not receive its pointer click." >&2
     cat "${RUNTIME_DIR}/client-one.log" "${RUNTIME_DIR}/client-two.log" >&2; cat "${LOG_FILE}" >&2; exit 1
 fi
 xdotool key a
 for _ in $(seq 1 50); do
-    if grep -q "NOVA_TEST_KEYBOARD_KEY" "${RUNTIME_DIR}/client-one.log" "${RUNTIME_DIR}/client-two.log"; then break; fi
+    if grep -q "NOVA_TEST_KEYBOARD_KEY" "${RUNTIME_DIR}/client-one.log"; then break; fi
     sleep 0.1
 done
-if ! grep -q "NOVA_TEST_KEYBOARD_KEY" "${RUNTIME_DIR}/client-one.log" "${RUNTIME_DIR}/client-two.log"; then
-    echo "Neither Wayland client received the injected keyboard key." >&2
+if ! grep -q "NOVA_TEST_KEYBOARD_KEY" "${RUNTIME_DIR}/client-one.log"; then
+    echo "First Wayland toplevel did not receive keyboard focus." >&2
+    cat "${RUNTIME_DIR}/client-one.log" "${RUNTIME_DIR}/client-two.log" >&2; cat "${LOG_FILE}" >&2; exit 1
+fi
+xdotool mousemove --window "${WINDOW_ID}" 100 100 click 1
+for _ in $(seq 1 50); do
+    if grep -q "NOVA_TEST_POINTER_BUTTON" "${RUNTIME_DIR}/client-two.log"; then break; fi
+    sleep 0.1
+done
+if ! grep -q "NOVA_TEST_POINTER_BUTTON" "${RUNTIME_DIR}/client-two.log"; then
+    echo "Second Wayland toplevel did not receive its pointer click." >&2
+    cat "${RUNTIME_DIR}/client-one.log" "${RUNTIME_DIR}/client-two.log" >&2; cat "${LOG_FILE}" >&2; exit 1
+fi
+xdotool key b
+for _ in $(seq 1 50); do
+    if grep -q "NOVA_TEST_KEYBOARD_KEY" "${RUNTIME_DIR}/client-two.log"; then break; fi
+    sleep 0.1
+done
+if ! grep -q "NOVA_TEST_KEYBOARD_KEY" "${RUNTIME_DIR}/client-two.log"; then
+    echo "Second Wayland toplevel did not receive keyboard focus after click-to-raise." >&2
     cat "${RUNTIME_DIR}/client-one.log" "${RUNTIME_DIR}/client-two.log" >&2; cat "${LOG_FILE}" >&2; exit 1
 fi
 for pid in "${CLIENT_PID}" "${SECOND_CLIENT_PID}"; do
@@ -191,4 +211,4 @@ if [[ "${disconnected}" -lt 3 ]] || [[ "${unmapped}" -lt 2 ]]; then
     cat "${LOG_FILE}" >&2
     exit 1
 fi
-echo "NOVA nested compositor integration test passed: two independent xdg toplevels mapped, pointer and keyboard input delivered, and both toplevels/clients torn down."
+echo "NOVA nested compositor integration test passed: two independent xdg toplevels mapped, each received pointer and keyboard input after focus changes, and both toplevels/clients torn down."
