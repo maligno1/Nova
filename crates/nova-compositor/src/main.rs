@@ -343,7 +343,9 @@ impl NovaState {
                     .is_some_and(|toplevel| toplevel.wl_surface() == surface)
             })
         });
-        let next_index = current_index.map_or(0, |index| (index + 1) % windows.len());
+        let Some(next_index) = next_window_index(current_index, windows.len()) else {
+            return;
+        };
         if let Some(toplevel) = windows[next_index].toplevel() {
             self.focus_window(toplevel.wl_surface().clone(), SERIAL_COUNTER.next_serial());
             tracing::info!(
@@ -669,6 +671,16 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+fn next_window_index(current_index: Option<usize>, window_count: usize) -> Option<usize> {
+    if window_count == 0 {
+        return None;
+    }
+    Some(match current_index {
+        Some(index) if index < window_count => (index + 1) % window_count,
+        _ => 0,
+    })
+}
+
 fn resized_window_geometry(
     initial_size: Size<i32, Logical>,
     initial_location: Point<i32, Logical>,
@@ -759,6 +771,23 @@ delegate_data_device!(NovaState);
 #[cfg(test)]
 mod tests {
     use super::{Logical, Point, Size, axis_v120, resized_window_geometry, xdg_toplevel};
+
+    #[test]
+    fn alt_tab_starts_at_first_window_without_current_focus() {
+        assert_eq!(super::next_window_index(None, 3), Some(0));
+    }
+
+    #[test]
+    fn alt_tab_cycles_to_the_next_window_and_wraps() {
+        assert_eq!(super::next_window_index(Some(0), 3), Some(1));
+        assert_eq!(super::next_window_index(Some(2), 3), Some(0));
+    }
+
+    #[test]
+    fn alt_tab_handles_empty_and_invalid_window_indices() {
+        assert_eq!(super::next_window_index(None, 0), None);
+        assert_eq!(super::next_window_index(Some(7), 2), Some(0));
+    }
 
     #[test]
     fn resizing_from_right_and_bottom_keeps_origin() {
