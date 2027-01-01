@@ -8,7 +8,10 @@ use std::{os::unix::io::OwnedFd, sync::Arc, time::Instant};
 
 use smithay::{
     backend::{
-        input::{AbsolutePositionEvent, Event, InputEvent, KeyboardKeyEvent, PointerButtonEvent, PointerMotionEvent},
+        input::{
+            AbsolutePositionEvent, Event, InputEvent, KeyboardKeyEvent, PointerButtonEvent,
+            PointerMotionEvent,
+        },
         renderer::{
             Color32F, Frame, Renderer,
             element::{
