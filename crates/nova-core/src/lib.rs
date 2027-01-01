@@ -1,6 +1,6 @@
-pub mod desktop;
-
 //! Shared types and configuration for NOVA OS.
+
+pub mod desktop;
 
 /// GPU vendors supported by the initial NOVA release.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
