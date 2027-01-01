@@ -31,7 +31,7 @@ Shell surfaces should use Wayland layer-shell where supported, with a documented
 
 1. Pin Smithay 0.7.1 and document enabled Cargo features.
 2. Bring up a nested Wayland compositor and verify it creates a socket and accepts a test client.
-3. Add xdg-shell toplevel lifecycle, focus and keyboard/pointer input. Basic nested toplevel registration/unmapping on destroy, pointer motion and click forwarding now exist; full focus/stacking and a real test-client interaction test remain.
+3. Add xdg-shell toplevel lifecycle, focus and keyboard/pointer input. Basic nested toplevel registration/unmapping on destroy and pointer motion/click forwarding are implemented. CI now uses a real C Wayland client to create an xdg toplevel, receive configure, attach a wl_shm buffer and disconnect; pointer/keyboard delivery and visible presentation remain unverified.
 4. Add NOVA shell surfaces and application launching.
 5. Add DRM/udev backend and session management.
 6. Package the compositor, shell and session into Archiso.
@@ -39,7 +39,7 @@ Shell surfaces should use Wayland layer-shell where supported, with a documented
 
 ## Acceptance criteria
 
-Current verified baseline: CI builds the compositor, starts it under Xvfb/software rendering, connects a Wayland client and checks required protocol globals. Basic pointer motion/click forwarding is compiled and linted, but the smoke test does not yet create a toplevel or verify visible window presentation and input delivery end-to-end.\n\nA prototype is only called functionally interactive when:
+Current verified baseline: CI builds the compositor, starts it under Xvfb/software rendering, checks required globals, then runs a real C Wayland client through xdg-shell configure, wl_shm buffer attach/commit and disconnect. The Xvfb test sets NOVA_TEST_SKIP_SWAP=1 because this runner's EGL/X11 swap path returns EGL_BAD_SURFACE; the renderer still binds and renders, but CI does not verify presentation to the host window. Keyboard/pointer delivery and real hardware output remain unverified.\n\nA prototype is only called functionally interactive when:
 - It starts without panic and reports the selected backend.
 - A Wayland client can connect, create a toplevel and display a window.
 - Keyboard and pointer input reach the correctly focused client.
