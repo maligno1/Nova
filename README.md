@@ -2,44 +2,53 @@
 
 NOVA OS is an AMD x86-64 Linux distribution built around an original desktop environment written in Rust.
 
-The long-term goal is a Wayland-native desktop with a first-party compositor and shell, HDR and VRR support, and a complete installable ISO based on Arch Linux.
+The long-term goal is a Wayland-native desktop with a first-party compositor and shell, HDR10 and VRR support, and a complete installable ISO based on Arch Linux.
 
-> **Status:** Early foundation. The repository now contains a Rust workspace and an initial Archiso profile, but no finished desktop or installable release ISO.
+> **Status:** Engineering foundation. The repository contains a Rust workspace, CI checks and an initial UEFI Archiso live profile. The compositor, shell, installer and finished desktop are not implemented yet.
 
-## Project principles
+## Principles
 
 - First-party desktop components written in Rust.
 - Wayland-native architecture; no KDE Plasma or GNOME dependency.
 - AMD graphics as the initial hardware target.
-- HDR10, color management, and VRR/FreeSync treated as core engineering goals.
-- Reproducible builds, documented decisions, and hardware-based validation.
+- HDR10, color management and VRR/FreeSync as engineering goals, not advertised features until validated end-to-end.
+- Reproducible builds, documented decisions and hardware-based validation.
 - Spanish as the initial project language.
 
 ## Initial platform
 
 - Base: Arch Linux / Archiso
-- Architecture: x86_64 (AMD-focused)
-- Graphics stack: Linux kernel, Mesa, AMDGPU, RADV, Vulkan
+- Architecture: x86_64, AMD-focused
+- Graphics: Linux kernel, AMDGPU, Mesa, RADV and Vulkan
 - Display protocol: Wayland
-- Compositor foundation: Smithay (integration pending)
+- Compositor foundation: Smithay 0.7.1 (prototype integration pending)
 - Audio: PipeWire
 - Boot: UEFI with systemd-boot
-- Installer: not implemented yet; Calamares remains an option to evaluate
+- Installer: not implemented; disk layout and recovery safety must be designed before selecting the installer
 
 ## Repository map
 
 - `crates/nova-core` — shared platform and session types
-- `crates/nova-compositor` — compositor bootstrap (Smithay backend pending)
+- `crates/nova-compositor` — compositor bootstrap; Smithay backend pending
 - `crates/nova-session` — separate session launcher
-- `profiles/nova` — initial Archiso AMD x86_64 profile
-- `docs/architecture.md` — system architecture and component boundaries
-- `docs/roadmap.md` — phased implementation plan
-- `docs/graphics.md` — AMD, Wayland, HDR, and VRR strategy
+- `profiles/nova` — AMD x86_64 Archiso live profile
+- `scripts/build-iso.sh` — local ISO build entry point
+- `docs/architecture.md` — component boundaries
+- `docs/roadmap.md` — implementation phases
+- `docs/graphics.md` — AMD, Wayland, HDR and VRR strategy
+- `docs/decisions` — recorded technical decisions
+- `docs/testing/iso-validation.md` — live-image validation procedure
 
-## Build checks
+## Build
 
-The Rust workspace is checked in GitHub Actions for formatting, Clippy, tests, and release compilation. The Archiso profile is an engineering starting point and must be built and boot-tested before it can be called a working image.
+On an Arch Linux build host with `archiso` installed:
 
-## Contributing
+```bash
+sudo bash scripts/build-iso.sh
+```
 
-Design proposals and implementation changes should include their rationale, test evidence, hardware assumptions, and known limitations. Do not describe features as supported until they have been tested on real hardware.
+GitHub Actions checks Rust formatting, Clippy, tests and release compilation. The ISO workflow is manually dispatched and publishes a short-lived engineering artifact. Every ISO must be boot-tested before it is treated as usable.
+
+## Development policy
+
+Do not describe a feature as supported until its behavior has been tested. Record the exact commit, ISO SHA-256, kernel, Mesa version, GPU PCI ID, display model and test logs for hardware validation. Never run an installer against a real disk until destructive actions, partition review and recovery have been tested.
