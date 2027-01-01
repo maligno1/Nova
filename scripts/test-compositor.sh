@@ -83,7 +83,15 @@ if [[ ! -S "${XDG_RUNTIME_DIR}/${NOVA_WAYLAND_SOCKET}" ]] || ! grep -q "NOVA nes
     exit 1
 fi
 
-WAYLAND_DISPLAY="${NOVA_WAYLAND_SOCKET}" timeout 30s wayland-info >"${INFO_FILE}"
+if ! WAYLAND_DISPLAY="${NOVA_WAYLAND_SOCKET}" timeout 30s wayland-info >"${INFO_FILE}"; then
+    echo "Wayland client could not connect. Runtime directory contents:" >&2
+    ls -la "${XDG_RUNTIME_DIR}" >&2
+    echo "Xvfb log:" >&2
+    cat "${RUNTIME_DIR}/xvfb.log" >&2
+    echo "Compositor log:" >&2
+    cat "${LOG_FILE}" >&2
+    exit 1
+fi
 for interface in wl_compositor wl_shm wl_seat xdg_wm_base; do
     if ! grep -q "interface: .${interface}." "${INFO_FILE}"; then
         echo "Required Wayland global was not advertised: ${interface}" >&2
