@@ -42,7 +42,7 @@ pub struct DisplayMode {
     pub width: u32,
     /// Vertical pixel count.
     pub height: u32,
-    /// Refresh rate in millihertz (for example, 144_000 = 144 Hz).
+    /// Refresh rate in millihertz (for example, `144_000` = 144 Hz).
     pub refresh_millihz: u32,
 }
 
