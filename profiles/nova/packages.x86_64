@@ -2,7 +2,12 @@ base
 linux
 linux-firmware
 amd-ucode
-archiso
+arch-install-scripts
+mkinitcpio-archiso
+squashfs-tools
+dosfstools
+e2fsprogs
+mtools
 mesa
 vulkan-radeon
 libva-mesa-driver
