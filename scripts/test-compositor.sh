@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+COMPOSITOR="${1:-${ROOT_DIR}/target/release/nova-compositor}"
+RUNTIME_DIR="$(mktemp -d)"
+XVFB_DISPLAY="${NOVA_XVFB_DISPLAY:-:99}"
+LOG_FILE="${RUNTIME_DIR}/compositor.log"
+COMPOSITOR_PID=""
+XVFB_PID=""
+
+cleanup() {
+    if [[ -n "${COMPOSITOR_PID}" ]]; then
+        kill "${COMPOSITOR_PID}" 2>/dev/null || true
+        wait "${COMPOSITOR_PID}" 2>/dev/null || true
+    fi
+    if [[ -n "${XVFB_PID}" ]]; then
+        kill "${XVFB_PID}" 2>/dev/null || true
+        wait "${XVFB_PID}" 2>/dev/null || true
+    fi
+    if [[ -s "${LOG_FILE}" ]]; then
+        cat "${LOG_FILE}"
+    fi
+    rm -rf "${RUNTIME_DIR}"
+}
+trap cleanup EXIT
+
+if [[ ! -x "${COMPOSITOR}" ]]; then
+    echo "Compositor binary is missing or not executable: ${COMPOSITOR}" >&2
+    exit 1
+fi
+for command in Xvfb wayland-info; do
+    if ! command -v "${command}" >/dev/null 2>&1; then
+        echo "Required command not found: ${command}" >&2
+        exit 1
+    fi
+done
+
+chmod 700 "${RUNTIME_DIR}"
+export XDG_RUNTIME_DIR="${RUNTIME_DIR}"
+export DISPLAY="${XVFB_DISPLAY}"
+export LIBGL_ALWAYS_SOFTWARE=1
+
+Xvfb "${XVFB_DISPLAY}" -screen 0 1280x800x24 -nolisten tcp >"${RUNTIME_DIR}/xvfb.log" 2>&1 &
+XVFB_PID=$!
+
+for _ in $(seq 1 50); do
+    if [[ -S /tmp/.X11-unix/X${XVFB_DISPLAY#:} ]]; then
+        break
+    fi
+    sleep 0.1
+done
+
+export NOVA_WAYLAND_SOCKET="wayland-nova"
+"${COMPOSITOR}" >"${LOG_FILE}" 2>&1 &
+COMPOSITOR_PID=$!
+
+for _ in $(seq 1 100); do
+    if [[ -S "${XDG_RUNTIME_DIR}/${NOVA_WAYLAND_SOCKET}" ]]; then
+        break
+    fi
+    if ! kill -0 "${COMPOSITOR_PID}" 2>/dev/null; then
+        echo "Compositor exited before creating its Wayland socket." >&2
+        exit 1
+    fi
+    sleep 0.1
+done
+
+if [[ ! -S "${XDG_RUNTIME_DIR}/${NOVA_WAYLAND_SOCKET}" ]]; then
+    echo "Compositor did not create its Wayland socket in time." >&2
+    exit 1
+fi
+
+WAYLAND_DISPLAY="${NOVA_WAYLAND_SOCKET}" timeout 15s wayland-info >/dev/null
+echo "NOVA nested compositor smoke test passed: Wayland client connected and completed protocol discovery."
