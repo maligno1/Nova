@@ -374,21 +374,16 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
         let damage = Rectangle::from_size(size);
         {
             let (renderer, mut framebuffer) = backend.bind()?;
+            let scale = backend.scale_factor();
+            let logical_size = Size::<f64, Logical>::new(
+                f64::from(size.w) / scale,
+                f64::from(size.h) / scale,
+            )
+            .to_i32_round();
+            let region = Rectangle::from_size(logical_size);
             let elements = state
-                .xdg_shell_state
-                .toplevel_surfaces()
-                .iter()
-                .flat_map(|surface| {
-                    render_elements_from_surface_tree(
-                        renderer,
-                        surface.wl_surface(),
-                        (0, 0),
-                        1.0,
-                        1.0,
-                        Kind::Unspecified,
-                    )
-                })
-                .collect::<Vec<WaylandSurfaceRenderElement<GlesRenderer>>>();
+                .space
+                .render_elements_for_region(renderer, &region, scale, 1.0);
 
             let mut frame = renderer.render(&mut framebuffer, size, Transform::Flipped180)?;
             frame.clear(Color32F::new(0.025, 0.035, 0.065, 1.0), &[damage])?;
