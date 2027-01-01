@@ -90,9 +90,10 @@ impl std::fmt::Display for DisplayModeError {
 impl std::error::Error for DisplayModeError {}
 
 /// Whether a display feature is known to be available on an output.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum FeatureSupport {
     /// The driver has not reported this capability yet.
+    #[default]
     Unknown,
     /// The output or graphics stack does not support the feature.
     Unsupported,
@@ -107,12 +108,6 @@ pub struct OutputCapabilities {
     pub hdr10: FeatureSupport,
     /// Variable refresh rate support (FreeSync/Adaptive-Sync).
     pub vrr: FeatureSupport,
-}
-
-impl Default for FeatureSupport {
-    fn default() -> Self {
-        Self::Unknown
-    }
 }
 
 #[cfg(test)]
