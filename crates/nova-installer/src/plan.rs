@@ -110,8 +110,7 @@ impl InstallPlan {
             .ok_or(PlanError::DiskTooSmallForGpt)?;
         let alignment_lbas = GPT_ALIGNMENT_BYTES / sector;
         let first_usable = 2 + GPT_ENTRY_ARRAY_BYTES.div_ceil(sector);
-        let efi_start = align_up(first_usable, alignment_lbas)
-            .ok_or(PlanError::SizeOverflow)?;
+        let efi_start = align_up(first_usable, alignment_lbas).ok_or(PlanError::SizeOverflow)?;
         let efi_lbas = align_up(self.efi_bytes.div_ceil(sector), alignment_lbas)
             .ok_or(PlanError::SizeOverflow)?;
         let efi_end = efi_start
@@ -218,10 +217,7 @@ mod tests {
         assert_eq!(layout.root.start_lba * 512 % GPT_ALIGNMENT_BYTES, 0);
         assert_eq!(layout.efi.size_bytes(512), MIN_EFI_BYTES);
         assert_eq!(layout.efi.end_lba, layout.root.start_lba);
-        assert_eq!(
-            layout.root.end_lba,
-            plan.target.size_bytes / 512 - 33
-        );
+        assert_eq!(layout.root.end_lba, plan.target.size_bytes / 512 - 33);
         assert!(layout.root.size_bytes(512) >= MIN_ROOT_BYTES);
     }
 
@@ -241,7 +237,10 @@ mod tests {
     fn rejects_unsupported_logical_sector_size() {
         let mut plan = valid_plan();
         plan.target.logical_sector_size = 1024;
-        assert_eq!(plan.gpt_layout(), Err(PlanError::UnsupportedLogicalSectorSize));
+        assert_eq!(
+            plan.gpt_layout(),
+            Err(PlanError::UnsupportedLogicalSectorSize)
+        );
     }
 
     #[test]
