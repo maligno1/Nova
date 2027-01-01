@@ -208,6 +208,20 @@ impl XdgShellHandler for NovaState {
             self.space.unmap_elem(&window);
             self.managed_windows
                 .retain(|managed| managed.window != window);
+            if self
+                .window_drag
+                .as_ref()
+                .is_some_and(|drag| drag.window == window)
+            {
+                self.window_drag = None;
+            }
+            if self
+                .window_resize
+                .as_ref()
+                .is_some_and(|resize| resize.window == window)
+            {
+                self.window_resize = None;
+            }
             tracing::info!("NOVA: Wayland toplevel unmapped");
 
             if was_focused {
