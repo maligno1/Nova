@@ -23,7 +23,7 @@ use smithay::{
         pointer::{AxisFrame, ButtonEvent, MotionEvent, PointerHandle},
     },
     reexports::wayland_server::{Display, protocol::wl_seat},
-    utils::{Logical, Point, Rectangle, Serial, SERIAL_COUNTER, Size, Transform},
+    utils::{Logical, Point, Rectangle, SERIAL_COUNTER, Serial, Size, Transform},
     wayland::{
         buffer::BufferHandler,
         compositor::{
@@ -268,9 +268,12 @@ impl NovaState {
             delta,
             resize.edges,
         );
-        resize.surface.with_pending_state(|state| state.size = Some(size));
+        resize
+            .surface
+            .with_pending_state(|state| state.size = Some(size));
         resize.surface.send_configure();
-        self.space.map_element(resize.window.clone(), location, false);
+        self.space
+            .map_element(resize.window.clone(), location, false);
     }
 
     fn update_window_drag(&mut self, pointer_location: Point<f64, Logical>) {
@@ -666,14 +669,18 @@ fn resized_window_geometry(
         initial_size.h.saturating_add(vertical).max(1),
     ));
     let mut location = initial_location;
-    if matches!(edges,
+    if matches!(
+        edges,
         xdg_toplevel::ResizeEdge::Left
             | xdg_toplevel::ResizeEdge::TopLeft
             | xdg_toplevel::ResizeEdge::BottomLeft
     ) {
-        location.x = location.x.saturating_add(initial_size.w.saturating_sub(size.w));
+        location.x = location
+            .x
+            .saturating_add(initial_size.w.saturating_sub(size.w));
     }
-    if matches!(edges,
+    if matches!(
+        edges,
         xdg_toplevel::ResizeEdge::Top
             | xdg_toplevel::ResizeEdge::TopLeft
             | xdg_toplevel::ResizeEdge::TopRight
