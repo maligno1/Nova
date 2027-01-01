@@ -14,10 +14,7 @@ use smithay::{
         },
         renderer::{
             Color32F, Frame, Renderer,
-            element::{
-                Kind,
-                surface::{WaylandSurfaceRenderElement, render_elements_from_surface_tree},
-            },
+
             gles::GlesRenderer,
             utils::draw_render_elements,
         },
