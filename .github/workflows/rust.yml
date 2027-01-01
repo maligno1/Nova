@@ -13,7 +13,7 @@ jobs:
       - name: Install Smithay native build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwayland-dev libxkbcommon-dev libegl1-mesa-dev libgles2-mesa-dev libx11-dev libxkbcommon-x11-dev xvfb wayland-utils
+          sudo apt-get install -y libwayland-dev libxkbcommon-dev libegl1-mesa-dev libgles2-mesa-dev libx11-dev libxkbcommon-x11-dev xvfb wayland-utils wayland-protocols libwayland-bin pkg-config build-essential
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
