@@ -363,10 +363,10 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
         }
 
         let size = backend.window_size();
+        let scale = backend.scale_factor();
         let damage = Rectangle::from_size(size);
         {
             let (renderer, mut framebuffer) = backend.bind()?;
-            let scale = backend.scale_factor();
             let logical_size =
                 Size::<f64, Logical>::new(f64::from(size.w) / scale, f64::from(size.h) / scale)
                     .to_i32_round();
