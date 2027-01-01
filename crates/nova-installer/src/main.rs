@@ -55,11 +55,12 @@ fn print_inventory(devices: &[BlockDevice]) {
             "fixed/unknown"
         };
         println!(
-            "{}  {gib}.{tenths} GiB  {}  {}  {}",
+            "{}  {gib}.{tenths} GiB  {}  {}  {}  {} B logical",
             device.device_path.display(),
             model,
             removable,
-            device.name
+            device.name,
+            device.logical_sector_size
         );
     }
 }
@@ -137,6 +138,7 @@ fn preview_plan(devices: &[BlockDevice], requested: Option<std::path::PathBuf>) 
         target: InstallTarget {
             device_path: device.device_path.clone(),
             size_bytes: device.size_bytes,
+            logical_sector_size: device.logical_sector_size,
         },
         efi_bytes: MIN_EFI_BYTES,
         root_bytes,
@@ -158,20 +160,21 @@ fn preview_plan(devices: &[BlockDevice], requested: Option<std::path::PathBuf>) 
             return ExitCode::FAILURE;
         }
     };
-    println!("GPT alignment: 1 MiB (2048 sectors)");
+    println!("Logical sector size: {} bytes", plan.target.logical_sector_size);
+    println!("GPT alignment: 1 MiB");
     println!(
         "EFI System Partition: LBA {}..{} ({} bytes)",
         layout.efi.start_lba,
         layout.efi.end_lba,
-        layout.efi.size_bytes()
+        layout.efi.size_bytes(plan.target.logical_sector_size)
     );
     println!(
         "NOVA root partition: LBA {}..{} ({} bytes)",
         layout.root.start_lba,
         layout.root.end_lba,
-        layout.root.size_bytes()
+        layout.root.size_bytes(plan.target.logical_sector_size)
     );
-    println!("Backup GPT metadata: final 33 sectors reserved");
+    println!("Backup GPT metadata: reserved according to logical sector size");
     println!();
     println!("PREVIEW ONLY: no partition table or filesystem has been changed.");
     println!("A future installer stage must show this summary and obtain explicit confirmation.");
