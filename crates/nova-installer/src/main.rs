@@ -7,7 +7,7 @@ use std::{
 };
 
 use nova_installer::{
-    BlockDevice, InstallPlan, InstallTarget, MIN_EFI_BYTES, enumerate_block_devices,
+    BlockDevice, GPT_ALIGNMENT_BYTES, InstallPlan, InstallTarget, MIN_EFI_BYTES, enumerate_block_devices,
 };
 
 fn main() -> ExitCode {
@@ -122,6 +122,13 @@ fn interactive_preview(devices: &[BlockDevice]) -> ExitCode {
     preview_plan(devices, Some(device.device_path.clone()))
 }
 
+fn preview_root_bytes(disk_size_bytes: u64) -> Option<u64> {
+    // Reserve 3 MiB beyond the EFI partition for GPT headers, entry arrays,
+    // and the 1 MiB alignment boundaries on both supported sector sizes.
+    let reserved_bytes = MIN_EFI_BYTES.checked_add(3 * GPT_ALIGNMENT_BYTES)?;
+    disk_size_bytes.checked_sub(reserved_bytes)
+}
+
 fn parse_selection(value: &str, device_count: usize) -> Option<usize> {
     let number = value.trim().parse::<usize>().ok()?;
     if number == 0 || number > device_count {
@@ -149,8 +156,8 @@ fn preview_plan(devices: &[BlockDevice], requested: Option<std::path::PathBuf>) 
         );
         return ExitCode::FAILURE;
     }
-    let Some(root_bytes) = device.size_bytes.checked_sub(MIN_EFI_BYTES) else {
-        eprintln!("Selected disk is too small for the minimum EFI partition.");
+    let Some(root_bytes) = preview_root_bytes(device.size_bytes) else {
+        eprintln!("Selected disk is too small for the EFI partition, GPT metadata and alignment reserve.");
         return ExitCode::FAILURE;
     };
 
@@ -210,7 +217,36 @@ fn preview_plan(devices: &[BlockDevice], requested: Option<std::path::PathBuf>) 
 
 #[cfg(test)]
 mod tests {
-    use super::parse_selection;
+    use super::{parse_selection, preview_root_bytes};
+    use nova_installer::{InstallPlan, InstallTarget, MIN_EFI_BYTES};
+    use std::path::PathBuf;
+
+    #[test]
+    fn preview_root_size_leaves_room_for_gpt_metadata_on_512n_and_4kn() {
+        let disk_size_bytes = 64 * 1024 * 1024 * 1024;
+        let root_bytes = preview_root_bytes(disk_size_bytes).expect("sufficient disk capacity");
+
+        for logical_sector_size in [512, 4096] {
+            let plan = InstallPlan {
+                target: InstallTarget {
+                    device_path: PathBuf::from("/dev/nvme0n1"),
+                    size_bytes: disk_size_bytes,
+                    logical_sector_size,
+                },
+                efi_bytes: MIN_EFI_BYTES,
+                root_bytes,
+            };
+            assert!(
+                plan.gpt_layout().is_ok(),
+                "preview must fit for {logical_sector_size}-byte sectors"
+            );
+        }
+    }
+
+    #[test]
+    fn preview_root_size_rejects_disks_without_metadata_reserve() {
+        assert_eq!(preview_root_bytes(MIN_EFI_BYTES), None);
+    }
 
     #[test]
     fn accepts_only_one_based_selections_in_range() {
