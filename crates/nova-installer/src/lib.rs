@@ -176,8 +176,7 @@ fn is_backed_by(
     };
     slaves.flatten().any(|entry| {
         fs::canonicalize(entry.path())
-            .ok()
-            .is_some_and(|path| is_backed_by(&path, disk, visited, depth + 1))
+            .is_ok_and(|path| is_backed_by(&path, disk, visited, depth + 1))
     })
 }
 
