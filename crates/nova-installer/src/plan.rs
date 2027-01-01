@@ -100,20 +100,28 @@ impl InstallPlan {
         let last_usable_exclusive = disk_lbas
             .checked_sub(GPT_BACKUP_RESERVED_LBAS)
             .ok_or(PlanError::DiskTooSmallForGpt)?;
-        let efi_start = align_up(GPT_FIRST_USABLE_LBA, GPT_ALIGNMENT_LBAS)
-            .ok_or(PlanError::SizeOverflow)?;
+        let efi_start =
+            align_up(GPT_FIRST_USABLE_LBA, GPT_ALIGNMENT_LBAS).ok_or(PlanError::SizeOverflow)?;
         let efi_lbas = align_up(self.efi_bytes.div_ceil(512), GPT_ALIGNMENT_LBAS)
             .ok_or(PlanError::SizeOverflow)?;
-        let efi_end = efi_start.checked_add(efi_lbas).ok_or(PlanError::SizeOverflow)?;
+        let efi_end = efi_start
+            .checked_add(efi_lbas)
+            .ok_or(PlanError::SizeOverflow)?;
         if efi_end >= last_usable_exclusive {
             return Err(PlanError::DiskTooSmallForGpt);
         }
-        let root = PartitionRange { start_lba: efi_end, end_lba: last_usable_exclusive };
+        let root = PartitionRange {
+            start_lba: efi_end,
+            end_lba: last_usable_exclusive,
+        };
         if root.size_bytes() < MIN_ROOT_BYTES {
             return Err(PlanError::DiskTooSmallForGpt);
         }
         Ok(GptLayout {
-            efi: PartitionRange { start_lba: efi_start, end_lba: efi_end },
+            efi: PartitionRange {
+                start_lba: efi_start,
+                end_lba: efi_end,
+            },
             root,
         })
     }
@@ -198,7 +206,10 @@ mod tests {
         assert_eq!(layout.root.start_lba % GPT_ALIGNMENT_LBAS, 0);
         assert_eq!(layout.efi.size_bytes(), MIN_EFI_BYTES);
         assert_eq!(layout.efi.end_lba, layout.root.start_lba);
-        assert_eq!(layout.root.end_lba, plan.target.size_bytes / 512 - GPT_BACKUP_RESERVED_LBAS);
+        assert_eq!(
+            layout.root.end_lba,
+            plan.target.size_bytes / 512 - GPT_BACKUP_RESERVED_LBAS
+        );
         assert!(layout.root.size_bytes() >= MIN_ROOT_BYTES);
     }
 
