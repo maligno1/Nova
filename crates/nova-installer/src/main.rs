@@ -151,7 +151,27 @@ fn preview_plan(devices: &[BlockDevice], requested: Option<std::path::PathBuf>) 
     println!("Target: {}", plan.target.device_path.display());
     println!("Disk capacity: {} bytes", plan.target.size_bytes);
     println!("EFI System Partition: {} bytes", plan.efi_bytes);
-    println!("NOVA root partition: {} bytes", plan.root_bytes);
+    let layout = match plan.gpt_layout() {
+        Ok(layout) => layout,
+        Err(error) => {
+            eprintln!("Cannot calculate GPT partition geometry: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    println!("GPT alignment: 1 MiB (2048 sectors)");
+    println!(
+        "EFI System Partition: LBA {}..{} ({} bytes)",
+        layout.efi.start_lba,
+        layout.efi.end_lba,
+        layout.efi.size_bytes()
+    );
+    println!(
+        "NOVA root partition: LBA {}..{} ({} bytes)",
+        layout.root.start_lba,
+        layout.root.end_lba,
+        layout.root.size_bytes()
+    );
+    println!("Backup GPT metadata: final 33 sectors reserved");
     println!();
     println!("PREVIEW ONLY: no partition table or filesystem has been changed.");
     println!("A future installer stage must show this summary and obtain explicit confirmation.");
