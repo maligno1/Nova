@@ -5,9 +5,14 @@ ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 PROFILE_DIR="${ROOT_DIR}/profiles/nova"
 WORK_DIR="${NOVA_WORK_DIR:-${ROOT_DIR}/work}"
 OUT_DIR="${NOVA_OUT_DIR:-${ROOT_DIR}/out}"
-STAGE_DIR="$(mktemp -d "${TMPDIR:-/tmp}/nova-iso-profile.XXXXXX")"
-STAGED_PROFILE_DIR="${STAGE_DIR}/profile"
-BIN_DIR="${STAGED_PROFILE_DIR}/airootfs/usr/local/bin"
+STAGE_DIR=""
+
+cleanup() {
+    if [[ -n "${STAGE_DIR}" ]]; then
+        rm -rf -- "${STAGE_DIR}"
+    fi
+}
+trap cleanup EXIT
 
 if [[ "${EUID}" -ne 0 ]]; then
     echo "Run this script as root (for example: sudo bash $0)." >&2
@@ -21,10 +26,9 @@ if ! command -v cargo >/dev/null 2>&1; then
     echo "cargo not found. Install the rust package before building NOVA." >&2
     exit 1
 fi
-cleanup() {
-    rm -rf -- "${STAGE_DIR}"
-}
-trap cleanup EXIT
+STAGE_DIR="$(mktemp -d "${TMPDIR:-/tmp}/nova-iso-profile.XXXXXX")"
+STAGED_PROFILE_DIR="${STAGE_DIR}/profile"
+BIN_DIR="${STAGED_PROFILE_DIR}/airootfs/usr/local/bin"
 
 # Build strictly from the committed lockfile; never resolve fresh dependencies here.
 cargo build --locked --release --manifest-path "${ROOT_DIR}/Cargo.toml" \
