@@ -1,84 +1,91 @@
-# NOVA OS — Roadmap
+# NOVA OS — hoja de ruta
 
-This roadmap is staged to reduce risk. Dates are intentionally omitted until the build and hardware test infrastructure exists. Checkboxes describe repository state, not assumptions about features that have not been tested.
+La prioridad acordada es **construir primero el escritorio NOVA y desarrollar el instalador después**. La ISO live se mantiene como plataforma de pruebas, pero no se considera terminado el producto solo porque arranque.
 
-## Phase 0 — Repository and engineering foundation
+## Fase 0 — Fundamentos de ingeniería
 
-- [x] Establish project definition and architecture.
-- [x] Record AMD-first platform decisions.
-- [x] Create initial Rust workspace and shared core types.
-- [x] Add a read-only Rust hardware diagnostic utility for AMD/DRM/Vulkan.
-- [x] Add CI for Rust formatting, Clippy, tests and release compilation.
-- [x] Add Archiso build script and GitHub Actions workflow.
-- [ ] Select and publish project license.
-- [ ] Add contribution guide and code of conduct.
+- [x] Crear repositorio y arquitectura inicial.
+- [x] Registrar decisiones AMD-first.
+- [x] Crear workspace Rust y tipos compartidos.
+- [x] Añadir herramienta de diagnóstico AMD/DRM/Vulkan de solo lectura.
+- [x] Añadir CI Rust y workflow Archiso.
+- [ ] Publicar licencia, guía de contribución y código de conducta.
 
-**Exit criteria:** engineering foundation exists and all automated Rust checks pass.
+**Salida:** base de ingeniería reproducible.
 
-## Phase 1 — Bootable base image
+## Fase 1 — Compositor Wayland anidado
 
-- [x] Create initial Archiso profile for AMD x86_64.
-- [x] Include AMDGPU/Mesa/RADV/Vulkan userspace and firmware packages.
-- [x] Configure UEFI boot with systemd-boot entries.
-- [x] Configure a Spanish live TTY and basic live-system defaults.
-- [ ] Complete a successful CI ISO build.
-- [ ] Boot the image in a UEFI virtual machine.
-- [ ] Boot to a diagnostic TTY on target AMD hardware.
-- [ ] Verify networking, storage, audio and GPU detection.
-- [ ] Publish checksums and build instructions for a tested image.
+- [x] Elegir Smithay 0.7.1.
+- [x] Iniciar compositor Winit anidado y publicar socket Wayland.
+- [x] Gestionar superficies xdg-shell y búferes SHM.
+- [x] Recibir entrada de teclado y puntero.
+- [x] Enfocar y elevar ventanas al hacer clic.
+- [ ] Mantener un único estado Activated coherente entre ventanas (implementado, pendiente de CI).
+- [ ] Probar Alt+F4 y solicitud xdg_toplevel.close (implementado, pendiente de CI).
+- [ ] Movimiento, redimensionado, maximizar y mosaico.
+- [ ] Escritorios virtuales y atajos configurables.
 
-**Exit criteria:** repeatably buildable and bootable live ISO. This phase does not deliver the NOVA desktop or installer.
+**Salida:** gestor de ventanas anidado interactivo y probado.
 
-## Phase 2 — Wayland compositor prototype
+## Fase 2 — Shell propio NOVA
 
-- [x] Create the compositor crate and choose Smithay 0.7.1 as the foundation.
-- [ ] Integrate the Smithay Wayland server and compositor state.
-- [ ] Start a native Wayland session on DRM/KMS.
-- [ ] Enumerate outputs and input devices.
-- [ ] Display and manage basic client surfaces.
-- [ ] Implement focus, close, move, resize and basic workspace behavior.
-- [ ] Add crash-safe logging and session restart behavior.
+- [ ] Fondo e identidad visual.
+- [ ] Panel superior, reloj y estado de sesión.
+- [ ] Lanzador de aplicaciones.
+- [ ] Dock/lista de ventanas.
+- [ ] Notificaciones y ajustes rápidos.
+- [ ] Navegación por teclado y accesibilidad básica.
 
-**Exit criteria:** stable basic session on supported AMD hardware.
+**Salida:** shell NOVA visible y usable dentro del compositor anidado.
 
-## Phase 3 — NOVA Shell
+## Fase 3 — Aplicaciones esenciales
 
-- [ ] Panel and status area.
-- [ ] Dock and application launcher.
-- [ ] Overview and workspace switcher.
-- [ ] Notifications and quick settings.
-- [ ] Session and power controls.
-- [ ] Accessibility, keyboard navigation and HiDPI support.
+- [ ] Terminal integrada y lanzador de procesos.
+- [ ] Explorador de archivos.
+- [ ] Centro de configuración.
+- [ ] Configuración de pantallas.
+- [ ] Integración de NOVA Doctor.
+- [ ] Gestión de sesión, bloqueo y apagado.
 
-**Exit criteria:** daily-usable desktop shell.
+**Salida:** flujo de trabajo básico sin KDE ni GNOME.
 
-## Phase 4 — First-party applications
+## Fase 4 — Sesión gráfica nativa AMD
 
-- [ ] Settings and control center.
-- [ ] Display configuration frontend.
-- [ ] File manager.
-- [ ] Terminal.
-- [ ] Software center.
-- [ ] System update frontend.
+- [ ] Backend DRM/KMS/GBM.
+- [ ] Gestión de VT y sesión mediante libseat/logind.
+- [ ] Enumeración y hotplug de salidas.
+- [ ] Entrada física mediante libinput.
+- [ ] Recuperación ante pérdida de dispositivo o fallo del compositor.
+- [ ] Inicio automático del escritorio desde la ISO live.
+- [ ] Validación en OVMF/QEMU y hardware AMD real.
 
-**Exit criteria:** core desktop workflows available without requiring another desktop environment.
+**Salida:** NOVA arranca directamente a su propia sesión Wayland.
 
-## Phase 5 — Advanced display and gaming
+## Fase 5 — Gráficos avanzados y juegos
 
-- [ ] Color-management architecture and tests.
-- [ ] HDR output pipeline and metadata validation.
-- [ ] VRR/FreeSync scheduling and presentation validation.
-- [ ] Multi-monitor, mixed refresh rate and HiDPI testing.
-- [ ] Vulkan, Steam, Proton and Gamescope integration testing.
+- [ ] Gestión del color.
+- [ ] Pipeline HDR10 y validación de metadatos.
+- [ ] VRR/FreeSync y validación de presentación.
+- [ ] Multimonitor, distintas frecuencias y HiDPI.
+- [ ] Pruebas Vulkan, Steam, Proton y Gamescope.
 
-**Exit criteria:** publish a hardware compatibility matrix; mark HDR/VRR supported only for tested combinations.
+**Salida:** matriz de compatibilidad documentada. HDR/VRR solo se marcarán como compatibles en combinaciones probadas.
 
-## Phase 6 — Installer and release
+## Fase 6 — Instalador y distribución
 
-- [ ] Integrate and brand installer.
-- [ ] Partitioning, encryption, bootloader, user creation and recovery tests.
-- [ ] Secure defaults and update strategy.
-- [ ] End-to-end installation tests on UEFI systems.
-- [ ] Release notes, checksums, signatures and upgrade documentation.
+- [ ] Diseño de flujo guiado y confirmación explícita del disco.
+- [ ] Particionado GPT, sistemas de archivos y cifrado.
+- [ ] Despliegue del sistema, usuarios, idioma y zona horaria.
+- [ ] Configuración de systemd-boot y recuperación.
+- [ ] Pruebas destructivas únicamente en discos virtuales desechables.
+- [ ] Pruebas de instalación UEFI de extremo a extremo.
+- [ ] Publicar ISO, checksums, firmas, notas y documentación.
 
-**Exit criteria:** installable full ISO with documented hardware support and recovery path.
+**Salida:** ISO instalable con escritorio NOVA y procedimiento de recuperación probado.
+
+## Principios de calidad
+
+- No declarar una función terminada hasta que CI o pruebas de hardware la validen.
+- No ejecutar operaciones destructivas sobre discos reales durante el desarrollo.
+- Registrar commit, versiones y resultados de cada prueba.
+- Mantener HDR10 y VRR como objetivos, no como promesas, hasta su validación.
