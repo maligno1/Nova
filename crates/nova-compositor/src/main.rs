@@ -49,6 +49,8 @@ use wayland_server::{
     protocol::{wl_buffer, wl_pointer, wl_surface::WlSurface},
 };
 
+const WORKSPACE_COUNT: usize = 4;
+
 struct NovaState {
     compositor_state: CompositorState,
     xdg_shell_state: XdgShellState,
@@ -185,6 +187,13 @@ impl XdgShellHandler for NovaState {
     }
 
     fn toplevel_destroyed(&mut self, surface: ToplevelSurface) {
+        let focused_surface = self
+            .seat
+            .get_keyboard()
+            .and_then(|keyboard| keyboard.current_focus());
+        let was_focused = focused_surface
+            .as_ref()
+            .is_some_and(|focused| focused == surface.wl_surface());
         let window = self
             .space
             .elements()
@@ -200,6 +209,20 @@ impl XdgShellHandler for NovaState {
             self.managed_windows
                 .retain(|managed| managed.window != window);
             tracing::info!("NOVA: Wayland toplevel unmapped");
+
+            if was_focused {
+                let next_focus = self
+                    .managed_windows
+                    .iter()
+                    .find(|managed| managed.workspace == self.active_workspace)
+                    .and_then(|managed| managed.window.toplevel())
+                    .map(|toplevel| toplevel.wl_surface().clone());
+                if let Some(next_focus) = next_focus {
+                    self.focus_window(next_focus, SERIAL_COUNTER.next_serial());
+                } else if let Some(keyboard) = self.seat.get_keyboard() {
+                    keyboard.set_focus(self, None, SERIAL_COUNTER.next_serial());
+                }
+            }
         }
     }
 }
@@ -367,7 +390,7 @@ impl NovaState {
     }
 
     fn switch_workspace(&mut self, workspace: usize) {
-        if workspace >= 4 || workspace == self.active_workspace {
+        if workspace >= WORKSPACE_COUNT || workspace == self.active_workspace {
             return;
         }
         self.active_workspace = workspace;
@@ -399,8 +422,20 @@ impl NovaState {
             .map(|toplevel| toplevel.wl_surface().clone());
         if let Some(surface) = next_focus {
             self.focus_window(surface, SERIAL_COUNTER.next_serial());
-        } else if let Some(keyboard) = self.seat.get_keyboard() {
-            keyboard.set_focus(self, None, SERIAL_COUNTER.next_serial());
+        } else {
+            // An empty workspace must not leave the previous workspace's
+            // toplevel marked as activated after keyboard focus is cleared.
+            let windows = self.space.elements().cloned().collect::<Vec<_>>();
+            for window in windows {
+                if window.set_activated(false)
+                    && let Some(toplevel) = window.toplevel()
+                {
+                    toplevel.send_configure();
+                }
+            }
+            if let Some(keyboard) = self.seat.get_keyboard() {
+                keyboard.set_focus(self, None, SERIAL_COUNTER.next_serial());
+            }
         }
         tracing::info!(workspace, "NOVA: switched virtual workspace");
     }
