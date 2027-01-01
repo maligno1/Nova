@@ -176,13 +176,25 @@ fn is_backed_by(
     if candidate.starts_with(disk) {
         return true;
     }
-    let Ok(slaves) = fs::read_dir(candidate.join("slaves")) else {
-        return false;
+    let slaves_path = candidate.join("slaves");
+    let slaves = match fs::read_dir(&slaves_path) {
+        Ok(slaves) => slaves,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return false,
+        Err(_) => return true,
     };
-    slaves.flatten().any(|entry| {
-        fs::canonicalize(entry.path())
-            .is_ok_and(|path| is_backed_by(&path, disk, visited, depth + 1))
-    })
+    for entry in slaves {
+        let Ok(entry) = entry else {
+            return true;
+        };
+        let Ok(path) = fs::canonicalize(entry.path()) else {
+            // An unresolved dependency must not make a disk appear unused.
+            return true;
+        };
+        if is_backed_by(&path, disk, visited, depth + 1) {
+            return true;
+        }
+    }
+    false
 }
 
 fn sectors_to_bytes(sectors: u64) -> Option<u64> {
@@ -333,6 +345,24 @@ mod tests {
             &swaps,
             &dev_root,
             &sys_class_block
+        ));
+        fs::remove_dir_all(temp).expect("remove temporary directory");
+    }
+
+    #[test]
+    fn conservatively_protects_disk_when_a_block_dependency_cannot_be_resolved() {
+        let temp = tempfile_dir();
+        let candidate = temp.join("dm-0");
+        let disk = temp.join("sda");
+        fs::create_dir_all(candidate.join("slaves")).expect("create slaves");
+        fs::create_dir_all(&disk).expect("create disk");
+        std::os::unix::fs::symlink(temp.join("missing-device"), candidate.join("slaves/missing"))
+            .expect("create unresolved slave");
+        assert!(super::is_backed_by(
+            &candidate,
+            &disk,
+            &mut std::collections::HashSet::new(),
+            0
         ));
         fs::remove_dir_all(temp).expect("remove temporary directory");
     }
