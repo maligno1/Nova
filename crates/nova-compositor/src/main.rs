@@ -324,10 +324,10 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                     |_, _, _| FilterResult::Forward,
                 );
 
-                // Linux input-event-codes.h: KEY_F4 = 62. Keep the shortcut
-                // compositor-owned so applications receive a normal xdg close.
+                // Smithay's Winit backend converts evdev KEY_F4 (62) to XKB keycode 70
+                // by adding the standard 8 offset. Keep this shortcut compositor-owned.
                 if key_state == smithay::backend::input::KeyState::Pressed
-                    && key_code == 62u32.into()
+                    && key_code == 70u32.into()
                     && keyboard.modifier_state().alt
                 {
                     state.close_focused_window();
