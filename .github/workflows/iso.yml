@@ -36,7 +36,7 @@ jobs:
             bash -euxo pipefail -c '
               pacman-key --init
               pacman-key --populate archlinux
-              pacman -Syu --noconfirm archlinux-keyring archiso rust
+              pacman -Syu --noconfirm archlinux-keyring archiso rust libxkbcommon
               cargo generate-lockfile
               cargo build --locked --release -p nova-doctor -p nova-compositor -p nova-session
               install -Dm755 target/release/nova-doctor profiles/nova/airootfs/usr/local/bin/nova-doctor
