@@ -10,39 +10,43 @@ use smithay::{
     backend::{
         input::{InputEvent, KeyboardKeyEvent},
         renderer::{
+            Color32F, Renderer,
             element::{
-                surface::{render_elements_from_surface_tree, WaylandSurfaceRenderElement},
                 Kind,
+                surface::{WaylandSurfaceRenderElement, render_elements_from_surface_tree},
             },
             gles::GlesRenderer,
             utils::draw_render_elements,
-            Color32F, Frame, Renderer,
         },
         winit::{self, WinitEvent},
     },
     delegate_compositor, delegate_data_device, delegate_seat, delegate_shm, delegate_xdg_shell,
-    input::{keyboard::FilterResult, Seat, SeatHandler, SeatState},
-    reexports::wayland_server::{protocol::wl_seat, Display},
+    input::{Seat, SeatHandler, SeatState, keyboard::FilterResult},
+    reexports::wayland_server::{Display, protocol::wl_seat},
     utils::{Rectangle, Transform},
     wayland::{
         buffer::BufferHandler,
         compositor::{
-            with_surface_tree_downward, CompositorClientState, CompositorHandler, CompositorState,
-            SurfaceAttributes, TraversalAction,
+            CompositorClientState, CompositorHandler, CompositorState, SurfaceAttributes,
+            TraversalAction, with_surface_tree_downward,
         },
         selection::{
-            data_device::{ClientDndGrabHandler, DataDeviceHandler, DataDeviceState, ServerDndGrabHandler},
             SelectionHandler,
+            data_device::{
+                ClientDndGrabHandler, DataDeviceHandler, DataDeviceState, ServerDndGrabHandler,
+            },
         },
-        shell::xdg::{PopupSurface, PositionerState, ToplevelSurface, XdgShellHandler, XdgShellState},
+        shell::xdg::{
+            PopupSurface, PositionerState, ToplevelSurface, XdgShellHandler, XdgShellState,
+        },
         shm::{ShmHandler, ShmState},
     },
 };
 use wayland_protocols::xdg::shell::server::xdg_toplevel;
 use wayland_server::{
+    Client, ListeningSocket,
     backend::{ClientData, ClientId, DisconnectReason},
     protocol::{wl_buffer, wl_surface::WlSurface},
-    Client, ListeningSocket,
 };
 
 struct NovaState {
@@ -82,8 +86,20 @@ impl XdgShellHandler for NovaState {
     }
 
     fn new_popup(&mut self, _surface: PopupSurface, _positioner: PositionerState) {}
-    fn grab(&mut self, _surface: PopupSurface, _seat: wl_seat::WlSeat, _serial: smithay::utils::Serial) {}
-    fn reposition_request(&mut self, _surface: PopupSurface, _positioner: PositionerState, _token: u32) {}
+    fn grab(
+        &mut self,
+        _surface: PopupSurface,
+        _seat: wl_seat::WlSeat,
+        _serial: smithay::utils::Serial,
+    ) {
+    }
+    fn reposition_request(
+        &mut self,
+        _surface: PopupSurface,
+        _positioner: PositionerState,
+        _token: u32,
+    ) {
+    }
 }
 
 impl SelectionHandler for NovaState {
@@ -107,7 +123,10 @@ impl CompositorHandler for NovaState {
     }
 
     fn client_compositor_state<'a>(&self, client: &'a Client) -> &'a CompositorClientState {
-        &client.get_data::<NovaClientState>().expect("NOVA client state").compositor_state
+        &client
+            .get_data::<NovaClientState>()
+            .expect("NOVA client state")
+            .compositor_state
     }
 
     fn commit(&mut self, surface: &WlSurface) {
@@ -131,7 +150,12 @@ impl SeatHandler for NovaState {
     }
 
     fn focus_changed(&mut self, _seat: &Seat<Self>, _focused: Option<&WlSurface>) {}
-    fn cursor_image(&mut self, _seat: &Seat<Self>, _image: smithay::input::pointer::CursorImageStatus) {}
+    fn cursor_image(
+        &mut self,
+        _seat: &Seat<Self>,
+        _image: smithay::input::pointer::CursorImageStatus,
+    ) {
+    }
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -163,7 +187,8 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
         seat,
     };
 
-    let socket_name = std::env::var("NOVA_WAYLAND_SOCKET").unwrap_or_else(|_| "wayland-nova".into());
+    let socket_name =
+        std::env::var("NOVA_WAYLAND_SOCKET").unwrap_or_else(|_| "wayland-nova".into());
     let listener = ListeningSocket::bind(socket_name.as_str())?;
     let mut clients = Vec::new();
     let (mut backend, mut winit) = winit::init::<GlesRenderer>()?;
@@ -171,7 +196,10 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
     let start_time = Instant::now();
 
     tracing::info!(socket = %socket_name, "NOVA nested compositor started");
-    tracing::info!("Connect a Wayland client with WAYLAND_DISPLAY={}", socket_name);
+    tracing::info!(
+        "Connect a Wayland client with WAYLAND_DISPLAY={}",
+        socket_name
+    );
 
     loop {
         let status = winit.dispatch_new_events(|event| match event {
@@ -219,7 +247,10 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
             frame.finish()?;
 
             for surface in state.xdg_shell_state.toplevel_surfaces() {
-                send_frame_callbacks(surface.wl_surface(), start_time.elapsed().as_millis() as u32);
+                send_frame_callbacks(
+                    surface.wl_surface(),
+                    start_time.elapsed().as_millis() as u32,
+                );
             }
 
             if let Some(stream) = listener.accept()? {
