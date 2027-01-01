@@ -1,4 +1,5 @@
 base
+edk2-shell
 linux
 linux-firmware
 amd-ucode
