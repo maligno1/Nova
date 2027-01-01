@@ -8,7 +8,7 @@ use std::{os::unix::io::OwnedFd, sync::Arc, time::Instant};
 
 use smithay::{
     backend::{
-        input::{InputEvent, KeyboardKeyEvent},
+        input::{InputEvent, KeyboardKeyEvent, PointerButtonEvent, PointerMotionEvent},
         renderer::{
             Color32F, Frame, Renderer,
             element::{
@@ -21,12 +21,14 @@ use smithay::{
         winit::{self, WinitEvent},
     },
     delegate_compositor, delegate_data_device, delegate_seat, delegate_shm, delegate_xdg_shell,
+    desktop::{Space, Window, WindowSurfaceType},
     input::{
         Seat, SeatHandler, SeatState,
-        keyboard::{FilterResult, XkbConfig},
+        keyboard::{FilterResult, XkbConfig, KeyState},
+        pointer::{ButtonEvent, MotionEvent, PointerHandle},
     },
     reexports::wayland_server::{Display, protocol::wl_seat},
-    utils::{Rectangle, SERIAL_COUNTER, Transform},
+    utils::{Logical, Point, Rectangle, SERIAL_COUNTER, Transform},
     wayland::{
         buffer::BufferHandler,
         compositor::{
@@ -49,7 +51,7 @@ use wayland_protocols::xdg::shell::server::xdg_toplevel;
 use wayland_server::{
     Client, ListeningSocket,
     backend::{ClientData, ClientId, DisconnectReason},
-    protocol::{wl_buffer, wl_surface::WlSurface},
+    protocol::{wl_buffer, wl_pointer, wl_surface::WlSurface},
 };
 
 struct NovaState {
@@ -59,6 +61,8 @@ struct NovaState {
     seat_state: SeatState<Self>,
     data_device_state: DataDeviceState,
     seat: Seat<Self>,
+    pointer: PointerHandle<Self>,
+    space: Space<Window>,
 }
 
 #[derive(Default)]
@@ -81,6 +85,8 @@ impl XdgShellHandler for NovaState {
     }
 
     fn new_toplevel(&mut self, surface: ToplevelSurface) {
+        let window = Window::new_wayland_window(surface.clone());
+        self.space.map_element(window, (0, 0), false);
         surface.with_pending_state(|state| {
             state.states.set(xdg_toplevel::State::Activated);
         });
@@ -171,6 +177,15 @@ impl SeatHandler for NovaState {
     }
 }
 
+impl NovaState {
+    fn surface_under(&self, location: Point<f64, Logical>) -> Option<(WlSurface, Point<f64, Logical>)> {
+        self.space.element_under(location).and_then(|(window, window_location)| {
+            window.surface_under(location - window_location.to_f64(), WindowSurfaceType::ALL)
+                .map(|(surface, surface_location)| (surface, (surface_location + window_location).to_f64()))
+        })
+    }
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     tracing_subscriber::fmt()
         .with_env_filter(
@@ -189,7 +204,8 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
     let compositor_state = CompositorState::new::<NovaState>(&dh);
     let shm_state = ShmState::new::<NovaState>(&dh, Vec::new());
     let mut seat_state = SeatState::new();
-    let seat = seat_state.new_wl_seat(&dh, "nova-seat");
+    let mut seat = seat_state.new_wl_seat(&dh, "nova-seat");
+    let pointer = seat.add_pointer();
 
     let mut state = NovaState {
         compositor_state,
@@ -198,6 +214,8 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
         seat_state,
         data_device_state: DataDeviceState::new::<NovaState>(&dh),
         seat,
+        pointer,
+        space: Space::default(),
     };
 
     let socket_name =
@@ -216,15 +234,53 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
 
     loop {
         let status = winit.dispatch_new_events(|event| {
-            if let WinitEvent::Input(InputEvent::Keyboard { event }) = event {
-                keyboard.input::<(), _>(
-                    &mut state,
-                    event.key_code(),
-                    event.state(),
-                    0.into(),
-                    0,
-                    |_, _, _| FilterResult::Forward,
-                );
+            match event {
+                WinitEvent::Input(InputEvent::Keyboard { event }) => {
+                    keyboard.input::<(), _>(
+                        &mut state,
+                        event.key_code(),
+                        event.state(),
+                        0.into(),
+                        event.time_msec(),
+                        |_, _, _| FilterResult::Forward,
+                    );
+                }
+                WinitEvent::Input(InputEvent::PointerMotion { event }) => {
+                    let location = state.pointer.current_location() + event.delta();
+                    let under = state.surface_under(location);
+                    let pointer = state.pointer.clone();
+                    pointer.motion(
+                        &mut state,
+                        under,
+                        &MotionEvent {
+                            location,
+                            serial: SERIAL_COUNTER.next_serial(),
+                            time: event.time_msec(),
+                        },
+                    );
+                    pointer.frame(&mut state);
+                }
+                WinitEvent::Input(InputEvent::PointerButton { event }) => {
+                    let serial = SERIAL_COUNTER.next_serial();
+                    let state_button = wl_pointer::ButtonState::from(event.state());
+                    if state_button == wl_pointer::ButtonState::Pressed {
+                        if let Some((surface, _)) = state.pointer.current_focus() {
+                            keyboard.set_focus(&mut state, Some(surface), serial);
+                        }
+                    }
+                    let pointer = state.pointer.clone();
+                    pointer.button(
+                        &mut state,
+                        &ButtonEvent {
+                            button: event.button_code(),
+                            state: state_button.try_into().expect("valid pointer button state"),
+                            serial,
+                            time: event.time_msec(),
+                        },
+                    );
+                    pointer.frame(&mut state);
+                }
+                _ => {}
             }
         });
 
