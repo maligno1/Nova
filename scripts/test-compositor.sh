@@ -56,8 +56,8 @@ export NOVA_WAYLAND_SOCKET="wayland-nova"
 "${COMPOSITOR}" >"${LOG_FILE}" 2>&1 &
 COMPOSITOR_PID=$!
 
-for _ in $(seq 1 100); do
-    if [[ -S "${XDG_RUNTIME_DIR}/${NOVA_WAYLAND_SOCKET}" ]]; then
+for _ in $(seq 1 300); do
+    if [[ -S "${XDG_RUNTIME_DIR}/${NOVA_WAYLAND_SOCKET}" ]] && grep -q "NOVA nested compositor started" "${LOG_FILE}"; then
         break
     fi
     if ! kill -0 "${COMPOSITOR_PID}" 2>/dev/null; then
@@ -67,12 +67,12 @@ for _ in $(seq 1 100); do
     sleep 0.1
 done
 
-if [[ ! -S "${XDG_RUNTIME_DIR}/${NOVA_WAYLAND_SOCKET}" ]]; then
-    echo "Compositor did not create its Wayland socket in time." >&2
+if [[ ! -S "${XDG_RUNTIME_DIR}/${NOVA_WAYLAND_SOCKET}" ]] || ! grep -q "NOVA nested compositor started" "${LOG_FILE}"; then
+    echo "Compositor did not finish initialization and create its Wayland socket in time." >&2
     exit 1
 fi
 
-WAYLAND_DISPLAY="${NOVA_WAYLAND_SOCKET}" timeout 15s wayland-info >"${INFO_FILE}"
+WAYLAND_DISPLAY="${NOVA_WAYLAND_SOCKET}" timeout 30s wayland-info >"${INFO_FILE}"
 for interface in wl_compositor wl_shm wl_seat xdg_wm_base; do
     if ! grep -q "interface: .${interface}." "${INFO_FILE}"; then
         echo "Required Wayland global was not advertised: ${interface}" >&2
