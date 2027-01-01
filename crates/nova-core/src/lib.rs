@@ -127,13 +127,21 @@ mod tests {
 
     #[test]
     fn accepts_a_valid_display_mode() {
-        let mode = DisplayMode { width: 3840, height: 2160, refresh_millihz: 144_000 };
+        let mode = DisplayMode {
+            width: 3840,
+            height: 2160,
+            refresh_millihz: 144_000,
+        };
         assert_eq!(mode.validate(), Ok(()));
     }
 
     #[test]
     fn rejects_zero_refresh_rate() {
-        let mode = DisplayMode { width: 1920, height: 1080, refresh_millihz: 0 };
+        let mode = DisplayMode {
+            width: 1920,
+            height: 1080,
+            refresh_millihz: 0,
+        };
         assert_eq!(mode.validate(), Err(DisplayModeError::ZeroRefreshRate));
     }
 
