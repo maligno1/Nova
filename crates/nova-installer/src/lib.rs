@@ -90,7 +90,7 @@ fn enumerate_from(root: &Path) -> io::Result<Vec<BlockDevice>> {
 
 fn device_has_mounted_filesystem(sysfs: &Path, mountinfo: &Path, dev_root: &Path) -> bool {
     let Ok(disk_path) = fs::canonicalize(sysfs) else {
-        return false;
+        return true;
     };
     let Ok(contents) = fs::read_to_string(mountinfo) else {
         // If mount state cannot be established, callers must treat the disk
@@ -105,10 +105,15 @@ fn device_has_mounted_filesystem(sysfs: &Path, mountinfo: &Path, dev_root: &Path
             matches!((parts.next(), parts.next(), parts.next()), (Some(major), Some(minor), None) if !major.is_empty() && !minor.is_empty())
         })
         .any(|device| {
-            let Ok(mounted_path) = fs::canonicalize(dev_root.join(device)) else {
-                return false;
-            };
-            is_backed_by(&mounted_path, &disk_path, &mut HashSet::new(), 0)
+            match fs::canonicalize(dev_root.join(device)) {
+                Ok(mounted_path) => {
+                    is_backed_by(&mounted_path, &disk_path, &mut HashSet::new(), 0)
+                }
+                Err(_) => device
+                    .split_once(':')
+                    .and_then(|(major, _)| major.parse::<u32>().ok())
+                    .is_some_and(|major| major != 0),
+            }
         })
 }
 
@@ -207,6 +212,29 @@ mod tests {
             .expect("link partition device");
         let mountinfo = temp.join("mountinfo");
         fs::write(&mountinfo, "36 25 8:1 / /mnt/live rw - ext4 /dev/sda1 rw\n")
+            .expect("write mountinfo");
+        assert!(device_has_mounted_filesystem(&disk, &mountinfo, &dev_root));
+        fs::remove_dir_all(temp).expect("remove temporary directory");
+    }
+
+
+    #[test]
+    fn detects_mounted_device_mapper_through_its_slaves() {
+        let temp = tempfile_dir();
+        let disk = temp.join("devices/sda");
+        let partition = disk.join("sda2");
+        let mapper = temp.join("devices/dm-0");
+        let dev_root = temp.join("dev/block");
+        fs::create_dir_all(&partition).expect("create partition");
+        fs::create_dir_all(mapper.join("slaves")).expect("create mapper slaves");
+        fs::create_dir_all(&dev_root).expect("create dev block");
+        fs::write(partition.join("partition"), "2").expect("mark partition");
+        std::os::unix::fs::symlink(&partition, mapper.join("slaves/sda2"))
+            .expect("link mapper slave");
+        std::os::unix::fs::symlink(&mapper, dev_root.join("253:0"))
+            .expect("link mapper device");
+        let mountinfo = temp.join("mountinfo");
+        fs::write(&mountinfo, "36 25 253:0 / / rw - ext4 /dev/mapper/root rw\\n")
             .expect("write mountinfo");
         assert!(device_has_mounted_filesystem(&disk, &mountinfo, &dev_root));
         fs::remove_dir_all(temp).expect("remove temporary directory");
