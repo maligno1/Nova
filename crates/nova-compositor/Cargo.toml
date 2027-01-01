@@ -1,0 +1,12 @@
+[package]
+name = "nova-compositor"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "nova-compositor"
+path = "src/main.rs"
+
+[lints]
+workspace = true
