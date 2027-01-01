@@ -33,6 +33,7 @@ jobs:
               pacman-key --init
               pacman-key --populate archlinux
               pacman -Syu --noconfirm archlinux-keyring archiso rust
+              cargo generate-lockfile
               cargo build --locked --release -p nova-doctor
               install -Dm755 target/release/nova-doctor profiles/nova/airootfs/usr/local/bin/nova-doctor
               mkdir -p /workspace/out
