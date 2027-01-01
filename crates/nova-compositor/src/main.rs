@@ -363,7 +363,6 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                 let location = state.pointer.current_location()
                     + PointerMotionEvent::<winit::WinitInput>::delta(&event);
                 state.update_window_drag(location);
-                state.update_window_drag(location);
                 let under = state.surface_under(location);
                 tracing::debug!(
                     x = location.x,
@@ -395,6 +394,7 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                     &event,
                     logical_size,
                 );
+                state.update_window_drag(location);
                 let under = state.surface_under(location);
                 tracing::debug!(
                     x = location.x,
