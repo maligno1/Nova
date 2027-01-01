@@ -531,30 +531,37 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
             WinitEvent::Input(InputEvent::Keyboard { event }) => {
                 let key_code = event.key_code();
                 let key_state = event.state();
+                let code = u32::from(key_code);
+                let mut shortcut = None;
                 keyboard.input::<(), _>(
                     &mut state,
                     key_code,
                     key_state,
                     0.into(),
                     event.time_msec(),
-                    |_, _, _| FilterResult::Forward,
+                    |_, modifiers, _| {
+                        shortcut = compositor_shortcut(code, modifiers.ctrl, modifiers.alt);
+                        if shortcut.is_some() {
+                            // Do not leak compositor-owned shortcuts to the focused client.
+                            FilterResult::Intercept
+                        } else {
+                            FilterResult::Forward
+                        }
+                    },
                 );
 
-                // Smithay's Winit backend converts evdev KEY_F4 (62) to XKB keycode 70
-                // by adding the standard 8 offset. Keep this shortcut compositor-owned.
                 if key_state == smithay::backend::input::KeyState::Pressed {
-                    let modifiers = keyboard.modifier_state();
-                    let code = u32::from(key_code);
-                    if modifiers.ctrl && modifiers.alt {
-                        if let Some(workspace) = workspace_from_keycode(code) {
+                    match shortcut {
+                        Some(CompositorShortcut::SwitchWorkspace(workspace)) => {
                             state.switch_workspace(workspace);
                         }
-                    } else if modifiers.alt {
-                        match code {
-                            70 => state.close_focused_window(),
-                            23 => state.focus_next_window(),
-                            _ => {}
+                        Some(CompositorShortcut::CloseFocusedWindow) => {
+                            state.close_focused_window();
                         }
+                        Some(CompositorShortcut::FocusNextWindow) => {
+                            state.focus_next_window();
+                        }
+                        None => {}
                     }
                 }
             }
@@ -767,6 +774,27 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum CompositorShortcut {
+    SwitchWorkspace(usize),
+    CloseFocusedWindow,
+    FocusNextWindow,
+}
+
+fn compositor_shortcut(key_code: u32, ctrl: bool, alt: bool) -> Option<CompositorShortcut> {
+    if ctrl && alt {
+        return workspace_from_keycode(key_code).map(CompositorShortcut::SwitchWorkspace);
+    }
+    if alt {
+        return match key_code {
+            70 => Some(CompositorShortcut::CloseFocusedWindow),
+            23 => Some(CompositorShortcut::FocusNextWindow),
+            _ => None,
+        };
+    }
+    None
+}
+
 fn workspace_from_keycode(key_code: u32) -> Option<usize> {
     match key_code {
         67 => Some(0),
@@ -880,6 +908,28 @@ mod tests {
         Logical, Point, Size, axis_v120, resized_window_geometry, workspace_from_keycode,
         xdg_toplevel,
     };
+
+    #[test]
+    fn compositor_shortcuts_require_the_expected_modifiers() {
+        assert_eq!(
+            super::compositor_shortcut(67, true, true),
+            Some(super::CompositorShortcut::SwitchWorkspace(0))
+        );
+        assert_eq!(
+            super::compositor_shortcut(70, true, true),
+            Some(super::CompositorShortcut::SwitchWorkspace(3))
+        );
+        assert_eq!(
+            super::compositor_shortcut(70, false, true),
+            Some(super::CompositorShortcut::CloseFocusedWindow)
+        );
+        assert_eq!(
+            super::compositor_shortcut(23, false, true),
+            Some(super::CompositorShortcut::FocusNextWindow)
+        );
+        assert_eq!(super::compositor_shortcut(70, true, false), None);
+        assert_eq!(super::compositor_shortcut(67, false, false), None);
+    }
 
     #[test]
     fn ctrl_alt_function_keys_select_four_workspaces() {
