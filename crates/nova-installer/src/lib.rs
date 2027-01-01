@@ -10,6 +10,7 @@ pub use plan::{
 // not execute partitioning, formatting, or mount commands.
 
 use std::{
+    collections::HashSet,
     fs, io,
     path::{Path, PathBuf},
 };
@@ -29,6 +30,8 @@ pub struct BlockDevice {
     pub model: Option<String>,
     /// Whether the device reports itself as removable.
     pub removable: bool,
+    /// Whether a mounted filesystem is backed by this device or one of its partitions.
+    pub mounted: bool,
 }
 
 /// Enumerate whole block devices without modifying them.
@@ -63,6 +66,11 @@ fn enumerate_from(root: &Path) -> io::Result<Vec<BlockDevice>> {
             .unwrap_or(0);
         let removable = read_trimmed(sysfs.join("removable")).is_some_and(|value| value == "1");
         let model = read_trimmed(sysfs.join("device/model")).filter(|value| !value.is_empty());
+        let mounted = device_has_mounted_filesystem(
+            &sysfs,
+            Path::new("/proc/self/mountinfo"),
+            Path::new("/sys/dev/block"),
+        );
 
         devices.push(BlockDevice {
             device_path: PathBuf::from("/dev").join(&name),
@@ -71,11 +79,59 @@ fn enumerate_from(root: &Path) -> io::Result<Vec<BlockDevice>> {
             logical_sector_size,
             model,
             removable,
+            mounted,
         });
     }
 
     devices.sort_by(|left, right| left.name.cmp(&right.name));
     Ok(devices)
+}
+
+
+fn device_has_mounted_filesystem(sysfs: &Path, mountinfo: &Path, dev_root: &Path) -> bool {
+    let Ok(disk_path) = fs::canonicalize(sysfs) else {
+        return false;
+    };
+    let Ok(contents) = fs::read_to_string(mountinfo) else {
+        // If mount state cannot be established, callers must treat the disk
+        // conservatively as unavailable for destructive installation.
+        return true;
+    };
+    contents
+        .lines()
+        .filter_map(|line| line.split_whitespace().nth(2))
+        .filter(|device| {
+            let mut parts = device.split(':');
+            matches!((parts.next(), parts.next(), parts.next()), (Some(major), Some(minor), None) if !major.is_empty() && !minor.is_empty())
+        })
+        .any(|device| {
+            let Ok(mounted_path) = fs::canonicalize(dev_root.join(device)) else {
+                return false;
+            };
+            is_backed_by(&mounted_path, &disk_path, &mut HashSet::new(), 0)
+        })
+}
+
+fn is_backed_by(
+    candidate: &Path,
+    disk: &Path,
+    visited: &mut HashSet<PathBuf>,
+    depth: usize,
+) -> bool {
+    if depth > 16 || !visited.insert(candidate.to_path_buf()) {
+        return false;
+    }
+    if candidate.starts_with(disk) {
+        return true;
+    }
+    let Ok(slaves) = fs::read_dir(candidate.join("slaves")) else {
+        return false;
+    };
+    slaves.flatten().any(|entry| {
+        fs::canonicalize(entry.path())
+            .ok()
+            .is_some_and(|path| is_backed_by(&path, disk, visited, depth + 1))
+    })
 }
 
 fn sectors_to_bytes(sectors: u64) -> Option<u64> {
@@ -90,7 +146,7 @@ fn read_trimmed(path: impl AsRef<Path>) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{enumerate_from, sectors_to_bytes};
+    use super::{device_has_mounted_filesystem, enumerate_from, sectors_to_bytes};
     use std::{
         fs,
         path::Path,
@@ -131,6 +187,41 @@ mod tests {
         assert_eq!(devices[0].logical_sector_size, 512);
         assert_eq!(devices[0].model.as_deref(), Some("NOVA Test Disk"));
         assert!(!devices[0].removable);
+        assert!(!devices[0].mounted);
+        fs::remove_dir_all(temp).expect("remove temporary directory");
+    }
+
+
+    #[test]
+    fn detects_a_mounted_partition_as_protecting_its_parent_disk() {
+        let temp = tempfile_dir();
+        let disk = temp.join("devices/sda");
+        let partition = disk.join("sda1");
+        let dev_root = temp.join("dev/block");
+        fs::create_dir_all(&partition).expect("create partition");
+        fs::create_dir_all(&dev_root).expect("create dev block");
+        fs::write(disk.join("dev"), "8:0").expect("write disk device number");
+        fs::write(partition.join("dev"), "8:1").expect("write partition device number");
+        fs::write(partition.join("partition"), "1").expect("mark partition");
+        std::os::unix::fs::symlink(&partition, dev_root.join("8:1"))
+            .expect("link partition device");
+        let mountinfo = temp.join("mountinfo");
+        fs::write(&mountinfo, "36 25 8:1 / /mnt/live rw - ext4 /dev/sda1 rw\n")
+            .expect("write mountinfo");
+        assert!(device_has_mounted_filesystem(&disk, &mountinfo, &dev_root));
+        fs::remove_dir_all(temp).expect("remove temporary directory");
+    }
+
+    #[test]
+    fn conservatively_protects_disk_when_mountinfo_is_unreadable() {
+        let temp = tempfile_dir();
+        let disk = temp.join("sda");
+        fs::create_dir_all(&disk).expect("create disk");
+        assert!(device_has_mounted_filesystem(
+            &disk,
+            &temp.join("missing-mountinfo"),
+            &temp.join("missing-dev-root")
+        ));
         fs::remove_dir_all(temp).expect("remove temporary directory");
     }
 
