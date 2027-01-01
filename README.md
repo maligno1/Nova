@@ -20,8 +20,8 @@ Este seguimiento distingue lo implementado de lo que todavía está en desarroll
 | Sesión de escritorio / shell NOVA | Pendiente | Hay un lanzador mínimo; todavía no existe un shell completo con panel, menú, configuración ni gestor de ventanas terminado. |
 | Backend gráfico DRM/KMS | Pendiente | No hay sesión de compositor nativa sobre la GPU/VT; el backend actual es anidado sobre Winit. |
 | Diagnóstico AMD | Parcial | Herramienta de diagnóstico de solo lectura para detectar información de AMD, nodos DRM y Vulkan; falta validación exhaustiva en hardware real. |
-| Instalador | Parcial | Inventario de discos de solo lectura, selección interactiva, protección de discos que respaldan sistemas de archivos montados (incluidos dispositivos device-mapper) y particiones swap activas, validación del destino y geometría GPT UEFI 512n/4Kn alineada a 1 MiB. Capacidades malformadas o con desbordamiento se tratan como desconocidas. No particiona, formatea ni instala. |
-| ISO arrancable | En validación | Existe un perfil Archiso y un workflow de construcción. El arranque y la experiencia completa de NOVA deben validarse; incluir binarios no equivale a ofrecer un escritorio funcional. |
+| Instalador | Parcial | Inventario de discos de solo lectura; falla de forma conservadora si no puede determinar si una entrada sysfs es una partición; protege discos asociados a sistemas de archivos montados, device-mapper y swap activa. Calcula geometría GPT UEFI 512n/4Kn alineada a 1 MiB y respeta el tamaño raíz solicitado. Capacidades desconocidas no se aceptan. No particiona, formatea ni instala. |
+| ISO AMD x86_64 | Construida por CI | El workflow de Archiso terminó correctamente en el commit `7428279`; artefacto publicado. El arranque en VM y hardware real aún no está validado. Incluir binarios no equivale a ofrecer un escritorio funcional. |
 | HDR10 / VRR | Pendiente | Objetivos de diseño, todavía sin implementación ni pruebas funcionales de extremo a extremo. |
 | Pruebas automatizadas | Parcial | CI ejecuta formato, Clippy, tests, compilación release y smoke test del compositor anidado. La suite debe seguir ampliándose. |
 
@@ -43,7 +43,7 @@ Este seguimiento distingue lo implementado de lo que todavía está en desarroll
 
 ### Estado de CI
 
-Los resultados cambian con cada commit. Consulta [las ejecuciones de GitHub Actions](https://github.com/maligno1/Nova/actions) para ver el estado actual. Las ejecuciones de CI se disparan en cada cambio. Las últimas ejecuciones están comprobando las protecciones de discos montados y la geometría GPT. No considerar validada esta fase hasta que formato, Clippy, pruebas, compilación e ISO terminen correctamente.
+Última validación completada para el commit `7428279c812f8717723a58e47a3f609ec268f7c2` (1 de enero de 2027): [workflow Rust](https://github.com/maligno1/Nova/actions/runs/53158030499) y [workflow ISO](https://github.com/maligno1/Nova/actions/runs/53158030539) terminaron correctamente. Pasaron formato, Clippy, tests, compilación release y smoke test del compositor anidado; la ISO AMD x86_64 también se construyó y publicó. Esto valida la compilación, no el arranque de la ISO ni el funcionamiento del escritorio en hardware. Consulta [GitHub Actions](https://github.com/maligno1/Nova/actions) para resultados posteriores.
 
 ## Principios
 
