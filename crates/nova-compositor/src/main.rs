@@ -26,7 +26,7 @@ use smithay::{
         keyboard::{FilterResult, XkbConfig},
     },
     reexports::wayland_server::{Display, protocol::wl_seat},
-    utils::{Rectangle, Transform, SERIAL_COUNTER},
+    utils::{Rectangle, SERIAL_COUNTER, Transform},
     wayland::{
         buffer::BufferHandler,
         compositor::{
