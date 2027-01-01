@@ -109,7 +109,7 @@ fn interactive_preview(devices: &[BlockDevice]) -> ExitCode {
 }
 
 fn parse_selection(value: &str, device_count: usize) -> Option<usize> {
-    let number = value.parse::<usize>().ok()?;
+    let number = value.trim().parse::<usize>().ok()?;
     if number == 0 || number > device_count {
         return None;
     }
