@@ -83,7 +83,8 @@ impl XdgShellHandler for NovaState {
 
     fn new_toplevel(&mut self, surface: ToplevelSurface) {
         let window = Window::new_wayland_window(surface.clone());
-        self.space.map_element(window, (0, 0), false);
+        let offset = i32::try_from(self.space.elements().count()).unwrap_or(0) * 48;
+        self.space.map_element(window, (offset, offset), true);
         surface.with_pending_state(|state| {
             state.states.set(xdg_toplevel::State::Activated);
         });
@@ -341,7 +342,19 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                 if state_button == wl_pointer::ButtonState::Pressed
                     && let Some(surface) = state.pointer.current_focus()
                 {
-                    keyboard.set_focus(&mut state, Some(surface), serial);
+                    let mut root = surface;
+                    while let Some(parent) = get_parent(&root) {
+                        root = parent;
+                    }
+                    let window = state
+                        .space
+                        .elements()
+                        .find(|window| window.toplevel().unwrap().wl_surface() == &root)
+                        .cloned();
+                    if let Some(window) = window {
+                        state.space.raise_element(&window, true);
+                    }
+                    keyboard.set_focus(&mut state, Some(root), serial);
                 }
                 let pointer = state.pointer.clone();
                 pointer.button(
