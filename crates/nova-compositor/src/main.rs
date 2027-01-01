@@ -163,6 +163,7 @@ impl CompositorHandler for NovaState {
 
     fn commit(&mut self, surface: &WlSurface) {
         smithay::backend::renderer::utils::on_commit_buffer_handler::<Self>(surface);
+        tracing::info!("NOVA: Wayland surface committed");
     }
 }
 
