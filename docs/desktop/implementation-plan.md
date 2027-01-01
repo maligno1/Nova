@@ -1,55 +1,66 @@
-# NOVA Desktop — first graphical prototype
+# NOVA Desktop — plan de implementación
 
-Status: experimental nested compositor prototype exists; a complete graphical desktop is not yet available.
+Estado: compositor anidado experimental disponible. El escritorio completo y la sesión gráfica nativa todavía no existen.
 
-## Goal
+## Prioridad del proyecto
 
-Deliver the first real NOVA graphical session in two steps:
+El orden de trabajo acordado es **escritorio primero, instalador después**. La vista previa del instalador se conserva como código no destructivo, pero no se ampliará hasta que el escritorio y la sesión live estén suficientemente integrados.
 
-1. A nested development compositor that runs as a window inside an existing Linux desktop. This allows rapid iteration without replacing the host session.
-2. A native DRM/udev session for the live ISO, enabled only after input, rendering, VT/session handling and recovery are validated.
+## Objetivo
 
-## Compositor foundation
+Construir una sesión Wayland propia en Rust, con shell y aplicaciones NOVA, sin depender de KDE Plasma ni GNOME. El desarrollo se realiza primero en modo anidado para iterar sin sustituir la sesión del sistema anfitrión. El backend DRM/KMS se incorpora cuando el comportamiento de ventanas, entrada y renderizado esté probado.
 
-Use Smithay 0.7.1, pinned to the upstream release. The upstream Anvil compositor is the reference implementation for backend initialization, Wayland protocol delegation, input routing, output rendering and the event loop. NOVA must not present an unmodified Anvil build as its own finished desktop.
+## Base técnica
 
-Initial backend: Winit (nested). Native backend: DRM/udev with libseat/logind when the nested prototype is stable.
+- Smithay 0.7.1 fijado a la versión upstream.
+- Backend inicial: Winit anidado.
+- Backend objetivo: DRM/udev con libseat/logind.
+- El compositor upstream Anvil es referencia técnica, no se distribuirá como si fuera un escritorio NOVA terminado.
+- El renderizado actual usa Smithay Space y GLES; la prueba Xvfb omite el intercambio EGL final por una limitación del runner.
 
-## First NOVA-owned shell
+## Funciones del gestor de ventanas
 
-The first visible NOVA shell should provide:
-- NOVA-branded background and panel.
-- Clock and session status.
-- Application launcher.
-- Window list and basic focus/close behavior.
-- Terminal launch.
-- NOVA Doctor integration.
+1. Mapear y desmapear superficies xdg-shell.
+2. Mantener una única ventana activa y sincronizar el estado Activated con los clientes.
+3. Enfocar y elevar ventanas mediante clic.
+4. Enviar solicitudes xdg_toplevel.close mediante Alt+F4.
+5. Añadir movimiento, redimensionado, maximización y mosaico.
+6. Incorporar escritorios virtuales y navegación por teclado.
 
-Shell surfaces should use Wayland layer-shell where supported, with a documented fallback while the shell toolkit is being selected.
+## Shell NOVA
 
-## Engineering sequence
+El primer shell propio deberá incluir:
+- Fondo e identidad visual NOVA.
+- Panel superior con reloj y estado de sesión.
+- Lanzador de aplicaciones.
+- Lista de ventanas/dock y controles básicos.
+- Terminal y explorador de archivos.
+- Notificaciones y ajustes rápidos.
+- Integración con NOVA Doctor.
 
-1. Pin Smithay 0.7.1 and document enabled Cargo features.
-2. Bring up a nested Wayland compositor and verify it creates a socket and accepts a test client.
-3. Add xdg-shell toplevel lifecycle, focus and keyboard/pointer input. Basic nested toplevel registration/unmapping on destroy and pointer motion/click forwarding, keyboard input forwarding and pointer-axis scroll forwarding are implemented. CI uses a real C Wayland client to create an xdg toplevel, receive configure, attach a wl_shm buffer, then confirms an injected pointer click and keyboard key reach the focused client. CI validates input and window lifecycle; the renderer now obtains positioned/z-ordered elements from Smithay Space, but visible presentation and multi-window behavior still need a dedicated visual test.
-4. Add NOVA shell surfaces and application launching.
-5. Add DRM/udev backend and session management.
-6. Package the compositor, shell and session into Archiso.
-7. Test in a VM, then on AMD hardware; record logs and exact versions.
+Se evaluará layer-shell para superficies del shell. Hasta tenerlo integrado, no se afirmará que existe un panel funcional.
 
-## Acceptance criteria
+## Secuencia de ingeniería
 
-Current verified baseline: CI builds the compositor, starts it under Xvfb/software rendering, checks required globals, then runs a real C Wayland client through xdg-shell configure, wl_shm buffer attach/commit and disconnect. The Xvfb test sets NOVA_TEST_SKIP_SWAP=1 because this runner's EGL/X11 swap path returns EGL_BAD_SURFACE; the renderer still binds and renders, but CI does not verify presentation to the host window. Pointer click and keyboard key delivery are verified with xdotool; scroll-axis forwarding is implemented but does not yet have a dedicated integration assertion. Real hardware output remains unverified.\n\nA prototype is only called functionally interactive when:
-- It starts without panic and reports the selected backend.
-- A Wayland client can connect, create a toplevel and display a window.
-- Keyboard and pointer input reach the correctly focused client.
-- The compositor exits cleanly and releases its session resources.
-- The live ISO starts the intended NOVA session without requiring a pre-existing desktop.
+1. Mantener el compositor anidado como entorno seguro de desarrollo.
+2. Validar con clientes Wayland reales el ciclo de vida, activación, foco y cierre de ventanas.
+3. Implementar movimiento, redimensionado y atajos de ventanas; ampliar las pruebas de integración.
+4. Crear el shell NOVA y sus componentes visuales.
+5. Integrar aplicaciones esenciales y una sesión de usuario no privilegiada.
+6. Implementar DRM/KMS, gestión de VT/sesión, enumeración de salidas e input nativo.
+7. Iniciar el escritorio NOVA desde la ISO live y probarlo en VM y hardware AMD.
 
-HDR10, VRR/FreeSync, color management, XWayland and an installer remain out of scope until individually implemented and tested.
+## Criterios de aceptación
 
-## Upstream reference
+- CI compila, formatea, analiza con Clippy y prueba el workspace con `--locked`.
+- Un cliente Wayland crea un toplevel, recibe configure, presenta un búfer SHM y recibe entrada solo cuando tiene el foco.
+- La activación se sincroniza entre ventanas; Alt+F4 genera una solicitud xdg de cierre.
+- El shell dispone de panel, lanzador, lista de ventanas y navegación por teclado.
+- La sesión nativa inicia sin escritorio anfitrión y recupera limpiamente de errores.
+- La salida física se valida con registro de GPU, kernel, Mesa y pantalla.
 
-Smithay 0.7.1 Anvil source: https://github.com/Smithay/smithay/tree/v0.7.1/anvil
+HDR10, VRR/FreeSync, gestión avanzada del color y XWayland son objetivos posteriores. No se declararán compatibles hasta tener implementación y pruebas de extremo a extremo.
 
-Anvil is an engineering reference, not a substitute for NOVA's own shell, branding, integration or validation.
+## Referencia upstream
+
+Smithay 0.7.1 Anvil: https://github.com/Smithay/smithay/tree/v0.7.1/anvil
