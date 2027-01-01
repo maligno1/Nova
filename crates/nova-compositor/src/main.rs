@@ -92,13 +92,7 @@ impl XdgShellHandler for NovaState {
 
         // Give the newly mapped toplevel keyboard focus. Pointer hit-testing
         // and multi-window stacking are implemented in a later milestone.
-        if let Some(keyboard) = self.seat.get_keyboard() {
-            keyboard.set_focus(
-                self,
-                Some(surface.wl_surface().clone()),
-                SERIAL_COUNTER.next_serial(),
-            );
-        }
+        self.focus_window(surface.wl_surface().clone(), SERIAL_COUNTER.next_serial());
         tracing::info!("NOVA: new Wayland toplevel focused");
     }
 
@@ -205,6 +199,53 @@ impl SeatHandler for NovaState {
 }
 
 impl NovaState {
+    fn focus_window(&mut self, surface: WlSurface, serial: smithay::utils::Serial) {
+        let target = self
+            .space
+            .elements()
+            .find(|window| {
+                window
+                    .toplevel()
+                    .is_some_and(|toplevel| toplevel.wl_surface() == &surface)
+            })
+            .cloned();
+
+        if let Some(target) = target {
+            let windows = self.space.elements().cloned().collect::<Vec<_>>();
+            for window in windows {
+                if window.set_activated(window == target) {
+                    if let Some(toplevel) = window.toplevel() {
+                        toplevel.send_configure();
+                    }
+                }
+            }
+            self.space.raise_element(&target, true);
+        }
+
+        if let Some(keyboard) = self.seat.get_keyboard() {
+            keyboard.set_focus(self, Some(surface), serial);
+        }
+    }
+
+    fn close_focused_window(&self) {
+        let Some(keyboard) = self.seat.get_keyboard() else {
+            return;
+        };
+        let Some(focused) = keyboard.current_focus() else {
+            return;
+        };
+        if let Some(window) = self.space.elements().find(|window| {
+            window
+                .toplevel()
+                .is_some_and(|toplevel| toplevel.wl_surface() == &focused)
+        }) {
+            if let Some(toplevel) = window.toplevel() {
+                toplevel.send_close();
+                tracing::info!("NOVA: close request sent to focused toplevel");
+            }
+        }
+    }
+
     fn surface_under(
         &self,
         location: Point<f64, Logical>,
@@ -273,14 +314,25 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
     loop {
         let status = winit.dispatch_new_events(|event| match event {
             WinitEvent::Input(InputEvent::Keyboard { event }) => {
+                let key_code = event.key_code();
+                let key_state = event.state();
                 keyboard.input::<(), _>(
                     &mut state,
-                    event.key_code(),
-                    event.state(),
+                    key_code,
+                    key_state,
                     0.into(),
                     event.time_msec(),
                     |_, _, _| FilterResult::Forward,
                 );
+
+                // Linux input-event-codes.h: KEY_F4 = 62. Keep the shortcut
+                // compositor-owned so applications receive a normal xdg close.
+                if key_state == smithay::backend::input::KeyState::Pressed
+                    && key_code == 62
+                    && keyboard.modifier_state().alt
+                {
+                    state.close_focused_window();
+                }
             }
             WinitEvent::Input(InputEvent::PointerMotion { event }) => {
                 let location = state.pointer.current_location()
@@ -389,10 +441,9 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                         .elements()
                         .find(|window| window.toplevel().unwrap().wl_surface() == &root)
                         .cloned();
-                    if let Some(window) = window {
-                        state.space.raise_element(&window, true);
+                    if window.is_some() {
+                        state.focus_window(root, serial);
                     }
-                    keyboard.set_focus(&mut state, Some(root), serial);
                 }
                 let pointer = state.pointer.clone();
                 pointer.button(
