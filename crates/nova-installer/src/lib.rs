@@ -87,7 +87,6 @@ fn enumerate_from(root: &Path) -> io::Result<Vec<BlockDevice>> {
     Ok(devices)
 }
 
-
 fn device_has_mounted_filesystem(sysfs: &Path, mountinfo: &Path, dev_root: &Path) -> bool {
     let Ok(disk_path) = fs::canonicalize(sysfs) else {
         return true;
@@ -195,7 +194,6 @@ mod tests {
         assert!(!devices[0].mounted);
         fs::remove_dir_all(temp).expect("remove temporary directory");
     }
-
 
     #[test]
     fn detects_a_mounted_partition_as_protecting_its_parent_disk() {
