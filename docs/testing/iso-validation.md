@@ -10,7 +10,7 @@ On Arch Linux, install `archiso` and Rust/Cargo, then run:
 sudo bash scripts/build-iso.sh
 ```
 
-The output is written to `out/`. The GitHub Actions workflow can also be started manually and retains its ISO artifact for seven days.
+The output is written to `out/`. The GitHub Actions workflow can also be started manually and retains its ISO and checksum artifacts for 30 days.
 
 ## First-pass UEFI test
 
