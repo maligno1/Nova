@@ -252,7 +252,7 @@ mod tests {
 
     #[test]
     fn zero_workspaces_is_normalized_to_one() {
-        let state = DesktopState::new(0, Vec::new());
+        let mut state = DesktopState::new(0, Vec::new());
         assert_eq!(state.workspace_count(), 1);
         assert!(state.switch_workspace(0));
         assert!(!state.switch_workspace(1));
