@@ -1,10 +1,6 @@
 //! Read-only hardware and graphics diagnostics for NOVA OS.
 
-use std::{
-    env, fs,
-    path::Path,
-    process::Command,
-};
+use std::{env, fs, path::Path, process::Command};
 
 fn main() {
     println!("NOVA Doctor {}", env!("CARGO_PKG_VERSION"));
@@ -14,13 +10,14 @@ fn main() {
     print_drm_connectors();
     print_vulkan_information();
     println!();
-    println!("HDR10 / VRR: not certified by this diagnostic. End-to-end support requires compositor and monitor testing.");
+    println!(
+        "HDR10 / VRR: not certified by this diagnostic. End-to-end support requires compositor and monitor testing."
+    );
 }
 
 fn print_os_information() {
     println!("\nSystem");
-    let kernel = read_trimmed("/proc/sys/kernel/osrelease")
-        .unwrap_or_else(|| "unknown".into());
+    let kernel = read_trimmed("/proc/sys/kernel/osrelease").unwrap_or_else(|| "unknown".into());
     println!("  Kernel: {kernel}");
     let pretty_name = fs::read_to_string("/etc/os-release")
         .ok()
@@ -53,11 +50,13 @@ fn print_gpu_information() {
             continue;
         };
         found = true;
-        let device_id = read_trimmed(device.join("device"))
-            .unwrap_or_else(|| "unknown".into());
+        let device_id = read_trimmed(device.join("device")).unwrap_or_else(|| "unknown".into());
         let driver = fs::read_link(device.join("driver"))
             .ok()
-            .and_then(|path| path.file_name().map(|value| value.to_string_lossy().into_owned()))
+            .and_then(|path| {
+                path.file_name()
+                    .map(|value| value.to_string_lossy().into_owned())
+            })
             .unwrap_or_else(|| "unknown".into());
         let vendor_name = if vendor.eq_ignore_ascii_case("0x1002") {
             "AMD"
@@ -121,7 +120,9 @@ fn command_exists(command: &str) -> bool {
 }
 
 fn read_trimmed(path: impl AsRef<Path>) -> Option<String> {
-    fs::read_to_string(path).ok().map(|value| value.trim().to_owned())
+    fs::read_to_string(path)
+        .ok()
+        .map(|value| value.trim().to_owned())
 }
 
 fn is_card_device(name: &str) -> bool {
