@@ -20,12 +20,17 @@ La prioridad acordada es **construir primero el escritorio NOVA y desarrollar el
 - [x] Gestionar superficies xdg-shell y búferes SHM.
 - [x] Recibir entrada de teclado y puntero.
 - [x] Enfocar y elevar ventanas al hacer clic.
-- [ ] Mantener un único estado Activated coherente entre ventanas (implementado, pendiente de CI).
-- [ ] Probar Alt+F4 y solicitud xdg_toplevel.close (implementado, pendiente de CI).
-- [ ] Movimiento, redimensionado, maximizar y mosaico.
-- [ ] Escritorios virtuales y atajos configurables.
+- [x] Mantener un único estado Activated coherente entre ventanas.
+- [x] Alt+F4 solicita el cierre xdg_toplevel.close; smoke test de integración.
+- [x] Movimiento de ventanas con Alt+arrastrar.
+- [x] Redimensionado interactivo xdg_toplevel desde bordes y esquinas.
+- [x] Cuatro escritorios virtuales y atajos Ctrl+Alt+F1..F4.
+- [x] Alt+Tab para recorrer ventanas del escritorio activo.
+- [ ] Maximizar y mosaico.
+- [ ] Pruebas de integración específicas para movimiento, redimensionado y cambio de escritorio.
+- [ ] Atajos configurables desde ajustes.
 
-**Salida:** gestor de ventanas anidado interactivo y probado.
+**Salida:** gestor de ventanas anidado interactivo en desarrollo; ciclo de vida y casos de borde siguen en validación.
 
 ## Fase 2 — Shell propio NOVA
 
