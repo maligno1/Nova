@@ -47,16 +47,28 @@ fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::compositor_command;
-    use std::{ffi::OsStr, collections::HashMap};
+    use std::{
+        collections::HashMap,
+        ffi::OsStr,
+    };
 
     #[test]
     fn exports_wayland_desktop_session_metadata_without_overriding_host_display() {
         let command = compositor_command(OsStr::new("nova-compositor"));
         let env: HashMap<_, _> = command.get_envs().collect();
 
-        assert_eq!(env.get(OsStr::new("XDG_SESSION_TYPE")), Some(&Some(OsStr::new("wayland"))));
-        assert_eq!(env.get(OsStr::new("XDG_CURRENT_DESKTOP")), Some(&Some(OsStr::new("NOVA"))));
-        assert_eq!(env.get(OsStr::new("DESKTOP_SESSION")), Some(&Some(OsStr::new("nova"))));
+        assert_eq!(
+            env.get(OsStr::new("XDG_SESSION_TYPE")),
+            Some(&Some(OsStr::new("wayland")))
+        );
+        assert_eq!(
+            env.get(OsStr::new("XDG_CURRENT_DESKTOP")),
+            Some(&Some(OsStr::new("NOVA")))
+        );
+        assert_eq!(
+            env.get(OsStr::new("DESKTOP_SESSION")),
+            Some(&Some(OsStr::new("nova")))
+        );
         assert!(!env.contains_key(OsStr::new("WAYLAND_DISPLAY")));
     }
 }
