@@ -2,6 +2,10 @@ name: Build NOVA ISO
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'profiles/nova/packages.x86_64'
 
 permissions:
   contents: read
@@ -23,10 +27,11 @@ jobs:
               pacman -Syu --noconfirm archlinux-keyring archiso
               mkdir -p /workspace/out
               mkarchiso -v -w /tmp/nova-work -o /workspace/out /workspace/profiles/nova
+              sha256sum /workspace/out/*.iso | tee /workspace/out/SHA256SUMS
             '
       - uses: actions/upload-artifact@v4
         with:
           name: nova-iso-engineering-build
-          path: out/*.iso
+          path: out/*
           if-no-files-found: error
           retention-days: 7
