@@ -9,8 +9,13 @@ LOG_FILE="${RUNTIME_DIR}/compositor.log"
 INFO_FILE="${RUNTIME_DIR}/wayland-info.txt"
 COMPOSITOR_PID=""
 XVFB_PID=""
+CLIENT_PID=""
 
 cleanup() {
+    if [[ -n "${CLIENT_PID}" ]]; then
+        kill "${CLIENT_PID}" 2>/dev/null || true
+        wait "${CLIENT_PID}" 2>/dev/null || true
+    fi
     if [[ -n "${COMPOSITOR_PID}" ]]; then
         kill "${COMPOSITOR_PID}" 2>/dev/null || true
         wait "${COMPOSITOR_PID}" 2>/dev/null || true
@@ -30,7 +35,7 @@ if [[ ! -x "${COMPOSITOR}" ]]; then
     echo "Compositor binary is missing or not executable: ${COMPOSITOR}" >&2
     exit 1
 fi
-for command in Xvfb wayland-info wayland-scanner cc pkg-config; do
+for command in Xvfb wayland-info wayland-scanner cc pkg-config xdotool; do
     if ! command -v "${command}" >/dev/null 2>&1; then
         echo "Required command not found: ${command}" >&2
         exit 1
@@ -109,8 +114,38 @@ cc -std=c11 -Wall -Wextra -Werror -I"${RUNTIME_DIR}" \
     $(pkg-config --cflags --libs wayland-client)
 
 WAYLAND_DISPLAY="${NOVA_WAYLAND_SOCKET}" timeout 15s \
-    "${RUNTIME_DIR}/nova-wayland-test-client" >"${RUNTIME_DIR}/client.log"
+    "${RUNTIME_DIR}/nova-wayland-test-client" >"${RUNTIME_DIR}/client.log" 2>&1 &
+CLIENT_PID=$!
+for _ in $(seq 1 50); do
+    if grep -q "NOVA_TEST_CLIENT_CONFIGURED" "${RUNTIME_DIR}/client.log"; then
+        break
+    fi
+    if ! kill -0 "${CLIENT_PID}" 2>/dev/null; then
+        cat "${RUNTIME_DIR}/client.log" >&2
+        exit 1
+    fi
+    sleep 0.1
+done
 grep -q "NOVA_TEST_CLIENT_CONFIGURED" "${RUNTIME_DIR}/client.log"
+WINDOW_ID="$(xdotool search --onlyvisible --name Smithay | head -n 1)"
+if [[ -z "${WINDOW_ID}" ]]; then
+    echo "Could not locate the nested NOVA host window for pointer injection." >&2
+    exit 1
+fi
+xdotool mousemove --window "${WINDOW_ID}" 100 100 click 1
+for _ in $(seq 1 50); do
+    if grep -q "NOVA_TEST_POINTER_BUTTON" "${RUNTIME_DIR}/client.log"; then
+        break
+    fi
+    if ! kill -0 "${CLIENT_PID}" 2>/dev/null; then
+        cat "${RUNTIME_DIR}/client.log" >&2
+        exit 1
+    fi
+    sleep 0.1
+done
+grep -q "NOVA_TEST_POINTER_BUTTON" "${RUNTIME_DIR}/client.log"
+wait "${CLIENT_PID}"
+CLIENT_PID=""
 grep -q "NOVA: new Wayland toplevel focused" "${LOG_FILE}"
 grep -q "NOVA: Wayland surface committed" "${LOG_FILE}"
 for _ in $(seq 1 50); do
@@ -126,4 +161,4 @@ if [[ "${disconnected}" -lt 2 ]] || ! grep -q "NOVA: Wayland toplevel unmapped" 
     cat "${LOG_FILE}" >&2
     exit 1
 fi
-echo "NOVA nested compositor integration test passed: xdg toplevel configured, shm buffer committed, and toplevel/client teardown observed."
+echo "NOVA nested compositor integration test passed: xdg toplevel configured, shm buffer committed, pointer click delivered, and toplevel/client teardown observed."
