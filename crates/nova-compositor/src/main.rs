@@ -597,7 +597,11 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                     let window = state
                         .space
                         .elements()
-                        .find(|window| window.toplevel().unwrap().wl_surface() == &root)
+                        .find(|window| {
+                            window
+                                .toplevel()
+                                .is_some_and(|toplevel| toplevel.wl_surface() == &root)
+                        })
                         .cloned();
                     if let Some(window) = window {
                         state.focus_window(root, serial);
