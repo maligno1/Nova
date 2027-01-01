@@ -16,7 +16,7 @@ Este seguimiento distingue lo implementado de lo que todavía está en desarroll
 |---|---|---|
 | Base Arch Linux / Archiso | Parcial | Perfil live AMD x86_64, paquetes base y flujo de construcción de ISO en GitHub Actions. |
 | Workspace Rust | Hecho | Crates `nova-core`, `nova-compositor`, `nova-session`, `nova-doctor` y `nova-installer`. |
-| Compositor Wayland | Parcial | Prototipo Smithay/Winit anidado; xdg-shell, SHM, entrada básica, foco exclusivo y activación coherente entre ventanas, apilamiento y atajo Alt+F4 para solicitar el cierre xdg. La nueva prueba de integración está pendiente de CI. |
+| Compositor Wayland | Parcial | Prototipo Smithay/Winit anidado; xdg-shell, SHM, entrada básica, foco exclusivo y activación coherente entre ventanas, apilamiento y atajo Alt+F4 para solicitar el cierre xdg. La prueba de integración de CI, incluido el atajo Alt+F4 y la solicitud xdg de cierre, pasó en el commit `5c4914f`. |
 | Sesión de escritorio / shell NOVA | Pendiente | Se prioriza terminar primero la gestión de ventanas y después crear panel, menú, configuración y aplicaciones propias. Todavía no existe un shell completo. |
 | Backend gráfico DRM/KMS | Pendiente | No hay sesión de compositor nativa sobre la GPU/VT; el backend actual es anidado sobre Winit. |
 | Diagnóstico AMD | Parcial | Herramienta de diagnóstico de solo lectura para detectar información de AMD, nodos DRM y Vulkan; falta validación exhaustiva en hardware real. |
@@ -43,7 +43,7 @@ Este seguimiento distingue lo implementado de lo que todavía está en desarroll
 
 ### Estado de CI
 
-La CI Rust pasó para el commit `d4646517`, pero los cambios posteriores de gestión de ventanas aún deben pasar sus propias comprobaciones. El workflow ISO de ese commit construyó la imagen, pero la prueba UEFI falló al detenerse en el asistente interactivo de `systemd-firstboot`; se ha añadido `systemd.firstboot=0` y el resultado de la nueva ejecución está pendiente. El artefacto anterior `c8ed125` no incluye estas correcciones y no debe considerarse la ISO actual. La compilación no sustituye la validación en hardware AMD real ni demuestra un escritorio completo. Consulta [GitHub Actions](https://github.com/maligno1/Nova/actions) para el estado actual.
+La CI Rust pasó para el commit `5c4914f89502899f688d50a349493170b82c182d`: formato, Clippy, pruebas, compilación release y smoke test del compositor anidado, incluido Alt+F4. La compilación de la ISO también terminó correctamente en el workflow `53164662766`; su prueba de arranque UEFI con OVMF/QEMU sigue en ejecución y aún no hay un resultado de arranque confirmado ni un artefacto nuevo validado. Se ha añadido `systemd.firstboot=0` para evitar el asistente interactivo del primer arranque. La compilación no sustituye la validación en hardware AMD real ni demuestra un escritorio completo. Consulta [CI Rust](https://github.com/maligno1/Nova/actions/runs/53164662821) y [validación ISO](https://github.com/maligno1/Nova/actions/runs/53164662766) para el estado de estas ejecuciones.
 
 ## Principios
 
