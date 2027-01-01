@@ -4,7 +4,7 @@ NOVA OS is an AMD x86-64 Linux distribution built around an original desktop env
 
 The long-term goal is a Wayland-native desktop with a first-party compositor and shell, HDR and VRR support, and a complete installable ISO based on Arch Linux.
 
-> **Status:** Early foundation. This repository does not yet contain a bootable ISO or a production-ready desktop.
+> **Status:** Early foundation. The repository now contains a Rust workspace and an initial Archiso profile, but no finished desktop or installable release ISO.
 
 ## Project principles
 
@@ -21,21 +21,24 @@ The long-term goal is a Wayland-native desktop with a first-party compositor and
 - Architecture: x86_64 (AMD-focused)
 - Graphics stack: Linux kernel, Mesa, AMDGPU, RADV, Vulkan
 - Display protocol: Wayland
-- Compositor foundation: Smithay
+- Compositor foundation: Smithay (integration pending)
 - Audio: PipeWire
 - Boot: UEFI with systemd-boot
-- Installer direction: Calamares, subject to integration and maintenance review
+- Installer: not implemented yet; Calamares remains an option to evaluate
 
 ## Repository map
 
+- `crates/nova-core` — shared platform and session types
+- `crates/nova-compositor` — compositor bootstrap (Smithay backend pending)
+- `crates/nova-session` — separate session launcher
+- `profiles/nova` — initial Archiso AMD x86_64 profile
 - `docs/architecture.md` — system architecture and component boundaries
 - `docs/roadmap.md` — phased implementation plan
 - `docs/graphics.md` — AMD, Wayland, HDR, and VRR strategy
-- `LICENSE` — project license (to be selected)
 
-## Development status
+## Build checks
 
-The first milestone is a minimal, testable Wayland compositor prototype that can start on AMD hardware, enumerate outputs, accept input, and manage a basic surface. HDR and VRR must be validated end-to-end; exposing a settings toggle alone does not count as support.
+The Rust workspace is checked in GitHub Actions for formatting, Clippy, tests, and release compilation. The Archiso profile is an engineering starting point and must be built and boot-tested before it can be called a working image.
 
 ## Contributing
 
