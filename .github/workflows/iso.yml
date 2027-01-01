@@ -6,6 +6,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: nova-iso-build
+  cancel-in-progress: true
+
 jobs:
   build-iso:
     runs-on: ubuntu-latest
@@ -32,4 +36,4 @@ jobs:
           name: nova-iso-engineering-build
           path: out/*
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 30
