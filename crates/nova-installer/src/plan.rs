@@ -128,9 +128,16 @@ impl InstallPlan {
         if efi_end >= last_usable_exclusive {
             return Err(PlanError::DiskTooSmallForGpt);
         }
+        let root_lbas = self.root_bytes.div_ceil(sector);
+        let root_end = efi_end
+            .checked_add(root_lbas)
+            .ok_or(PlanError::SizeOverflow)?;
+        if root_end > last_usable_exclusive {
+            return Err(PlanError::DiskTooSmallForGpt);
+        }
         let root = PartitionRange {
             start_lba: efi_end,
-            end_lba: last_usable_exclusive,
+            end_lba: root_end,
         };
         if root.size_bytes(self.target.logical_sector_size) < MIN_ROOT_BYTES {
             return Err(PlanError::DiskTooSmallForGpt);
@@ -232,7 +239,7 @@ mod tests {
         assert_eq!(layout.root.start_lba * 512 % GPT_ALIGNMENT_BYTES, 0);
         assert_eq!(layout.efi.size_bytes(512), MIN_EFI_BYTES);
         assert_eq!(layout.efi.end_lba, layout.root.start_lba);
-        assert_eq!(layout.root.end_lba, plan.target.size_bytes / 512 - 33);
+        assert_eq!(layout.root.size_bytes(512), plan.root_bytes);
         assert!(layout.root.size_bytes(512) >= MIN_ROOT_BYTES);
     }
 
@@ -244,7 +251,7 @@ mod tests {
         assert_eq!(layout.efi.start_lba * 4096 % GPT_ALIGNMENT_BYTES, 0);
         assert_eq!(layout.root.start_lba * 4096 % GPT_ALIGNMENT_BYTES, 0);
         assert_eq!(layout.efi.size_bytes(4096), MIN_EFI_BYTES);
-        assert_eq!(layout.root.end_lba, plan.target.size_bytes / 4096 - 5);
+        assert_eq!(layout.root.size_bytes(4096), plan.root_bytes);
         assert!(layout.root.size_bytes(4096) >= MIN_ROOT_BYTES);
     }
 
@@ -271,6 +278,24 @@ mod tests {
 
     #[test]
     fn rejects_disk_that_cannot_fit_gpt_metadata_and_partitions() {
+        let mut plan = valid_plan();
+        plan.target.size_bytes = MIN_EFI_BYTES + MIN_ROOT_BYTES + GPT_ALIGNMENT_BYTES;
+        plan.efi_bytes = MIN_EFI_BYTES;
+        plan.root_bytes = MIN_ROOT_BYTES;
+        assert_eq!(plan.gpt_layout(), Err(PlanError::DiskTooSmallForGpt));
+    }
+
+    #[test]
+    fn root_partition_uses_requested_size_instead_of_all_remaining_disk_space() {
+        let mut plan = valid_plan();
+        plan.root_bytes = 16 * 1024 * 1024 * 1024;
+        let layout = plan.gpt_layout().expect("valid GPT layout");
+        assert_eq!(layout.root.size_bytes(512), plan.root_bytes);
+        assert!(layout.root.end_lba < plan.target.size_bytes / 512 - 33);
+    }
+
+    #[test]
+    fn rejects_layout_when_requested_root_does_not_fit_before_backup_gpt() {
         let mut plan = valid_plan();
         plan.target.size_bytes = MIN_EFI_BYTES + MIN_ROOT_BYTES + GPT_ALIGNMENT_BYTES;
         plan.efi_bytes = MIN_EFI_BYTES;
