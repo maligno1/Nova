@@ -543,7 +543,7 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                         shortcut = compositor_shortcut(code, modifiers.ctrl, modifiers.alt);
                         if shortcut.is_some() {
                             // Do not leak compositor-owned shortcuts to the focused client.
-                            FilterResult::Intercept
+                            FilterResult::Intercept(())
                         } else {
                             FilterResult::Forward
                         }
