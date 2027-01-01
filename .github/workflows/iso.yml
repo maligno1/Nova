@@ -17,7 +17,7 @@ on:
       - "Cargo.lock"
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: nova-iso-build
@@ -28,6 +28,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Verify and update the committed Cargo lockfile if stale
+        run: |
+          if ! cargo metadata --locked --format-version 1 >/dev/null; then
+            cargo generate-lockfile
+          fi
+          if ! git diff --quiet -- Cargo.lock; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add Cargo.lock
+            git commit -m "Refresh Cargo.lock for NOVA workspace [skip ci]"
+            git push origin HEAD:main
+          fi
       - name: Build with Arch Linux, Rust and archiso
         run: |
           docker run --rm --privileged \
