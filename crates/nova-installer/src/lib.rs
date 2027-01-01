@@ -1,5 +1,8 @@
-//! Read-only block-device inventory and safe planning for the NOVA installer.\n\npub mod plan;\npub use plan::{InstallPlan, InstallTarget, PlanError, MIN_EFI_BYTES, MIN_ROOT_BYTES};
-//!
+//! Read-only block-device inventory and safe planning for the NOVA installer.
+
+pub mod plan;
+pub use plan::{InstallPlan, InstallTarget, PlanError, MIN_EFI_BYTES, MIN_ROOT_BYTES};
+
 //! This module deliberately does not open block devices for writing and does
 //! not execute partitioning, formatting, or mount commands.
 
