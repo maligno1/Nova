@@ -215,7 +215,7 @@ impl NovaState {
             pointer_location.x - drag.pointer_origin.x,
             pointer_location.y - drag.pointer_origin.y,
         ))
-        .to_i32_round();
+        .to_i32_round::<i32>();
         let target = Point::<i32, Logical>::from((
             drag.window_origin.x + delta.x,
             drag.window_origin.y + delta.y,
