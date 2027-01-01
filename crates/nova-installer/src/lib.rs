@@ -138,7 +138,7 @@ mod tests {
     }
 
     #[test]
-    fn reports_unknown_capacity_as_zero_without_panicking() {
+    fn discovers_4kn_logical_sector_size() {
         let temp = tempfile_dir();
         let disk = temp.join("vda");
         fs::create_dir_all(disk.join("queue")).expect("create disk and queue");
@@ -147,6 +147,18 @@ mod tests {
         let devices = enumerate_from(Path::new(&temp)).expect("enumerate");
         assert_eq!(devices[0].size_bytes, 1_073_741_824);
         assert_eq!(devices[0].logical_sector_size, 4096);
+        fs::remove_dir_all(temp).expect("remove temporary directory");
+    }
+
+    #[test]
+    fn reports_missing_capacity_and_sector_size_as_unknown() {
+        let temp = tempfile_dir();
+        let disk = temp.join("vda");
+        fs::create_dir_all(&disk).expect("create disk");
+        let devices = enumerate_from(Path::new(&temp)).expect("enumerate");
+        assert_eq!(devices.len(), 1);
+        assert_eq!(devices[0].size_bytes, 0);
+        assert_eq!(devices[0].logical_sector_size, 0);
         fs::remove_dir_all(temp).expect("remove temporary directory");
     }
 
