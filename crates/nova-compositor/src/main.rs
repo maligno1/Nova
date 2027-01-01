@@ -253,43 +253,12 @@ impl NovaState {
             pointer_location.x - resize.pointer_origin.x,
             pointer_location.y - resize.pointer_origin.y,
         )).to_i32_round::<i32>();
-        let horizontal = match resize.edges {
-            xdg_toplevel::ResizeEdge::Left
-            | xdg_toplevel::ResizeEdge::TopLeft
-            | xdg_toplevel::ResizeEdge::BottomLeft => -delta.x,
-            xdg_toplevel::ResizeEdge::Right
-            | xdg_toplevel::ResizeEdge::TopRight
-            | xdg_toplevel::ResizeEdge::BottomRight => delta.x,
-            _ => 0,
-        };
-        let vertical = match resize.edges {
-            xdg_toplevel::ResizeEdge::Top
-            | xdg_toplevel::ResizeEdge::TopLeft
-            | xdg_toplevel::ResizeEdge::TopRight => -delta.y,
-            xdg_toplevel::ResizeEdge::Bottom
-            | xdg_toplevel::ResizeEdge::BottomLeft
-            | xdg_toplevel::ResizeEdge::BottomRight => delta.y,
-            _ => 0,
-        };
-        let size = Size::<i32, Logical>::from((
-            (resize.initial_size.w + horizontal).max(1),
-            (resize.initial_size.h + vertical).max(1),
-        ));
-        let mut location = resize.window_origin;
-        if matches!(resize.edges,
-            xdg_toplevel::ResizeEdge::Left
-                | xdg_toplevel::ResizeEdge::TopLeft
-                | xdg_toplevel::ResizeEdge::BottomLeft
-        ) {
-            location.x += resize.initial_size.w - size.w;
-        }
-        if matches!(resize.edges,
-            xdg_toplevel::ResizeEdge::Top
-                | xdg_toplevel::ResizeEdge::TopLeft
-                | xdg_toplevel::ResizeEdge::TopRight
-        ) {
-            location.y += resize.initial_size.h - size.h;
-        }
+        let (size, location) = resized_window_geometry(
+            resize.initial_size,
+            resize.window_origin,
+            delta,
+            resize.edges,
+        );
         resize.surface.with_pending_state(|state| state.size = Some(size));
         resize.surface.send_configure();
         self.space.map_element(resize.window.clone(), location, false);
@@ -653,6 +622,52 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+fn resized_window_geometry(
+    initial_size: Size<i32, Logical>,
+    initial_location: Point<i32, Logical>,
+    delta: Point<i32, Logical>,
+    edges: xdg_toplevel::ResizeEdge,
+) -> (Size<i32, Logical>, Point<i32, Logical>) {
+    let horizontal = match edges {
+        xdg_toplevel::ResizeEdge::Left
+        | xdg_toplevel::ResizeEdge::TopLeft
+        | xdg_toplevel::ResizeEdge::BottomLeft => delta.x.saturating_neg(),
+        xdg_toplevel::ResizeEdge::Right
+        | xdg_toplevel::ResizeEdge::TopRight
+        | xdg_toplevel::ResizeEdge::BottomRight => delta.x,
+        _ => 0,
+    };
+    let vertical = match edges {
+        xdg_toplevel::ResizeEdge::Top
+        | xdg_toplevel::ResizeEdge::TopLeft
+        | xdg_toplevel::ResizeEdge::TopRight => delta.y.saturating_neg(),
+        xdg_toplevel::ResizeEdge::Bottom
+        | xdg_toplevel::ResizeEdge::BottomLeft
+        | xdg_toplevel::ResizeEdge::BottomRight => delta.y,
+        _ => 0,
+    };
+    let size = Size::<i32, Logical>::from((
+        initial_size.w.saturating_add(horizontal).max(1),
+        initial_size.h.saturating_add(vertical).max(1),
+    ));
+    let mut location = initial_location;
+    if matches!(edges,
+        xdg_toplevel::ResizeEdge::Left
+            | xdg_toplevel::ResizeEdge::TopLeft
+            | xdg_toplevel::ResizeEdge::BottomLeft
+    ) {
+        location.x = location.x.saturating_add(initial_size.w.saturating_sub(size.w));
+    }
+    if matches!(edges,
+        xdg_toplevel::ResizeEdge::Top
+            | xdg_toplevel::ResizeEdge::TopLeft
+            | xdg_toplevel::ResizeEdge::TopRight
+    ) {
+        location.y = location.y.saturating_add(initial_size.h.saturating_sub(size.h));
+    }
+    (size, location)
+}
+
 // Smithay exposes high-resolution wheel values as f64; clamp before converting
 // to the integer 120ths protocol unit to avoid overflow on unusual devices.
 #[allow(clippy::cast_possible_truncation)]
@@ -690,7 +705,42 @@ delegate_data_device!(NovaState);
 
 #[cfg(test)]
 mod tests {
-    use super::axis_v120;
+    use super::{axis_v120, resized_window_geometry};
+
+    #[test]
+    fn resizing_from_right_and_bottom_keeps_origin() {
+        let (size, location) = resized_window_geometry(
+            Size::<i32, Logical>::from((800, 600)),
+            Point::<i32, Logical>::from((100, 80)),
+            Point::<i32, Logical>::from((120, 75)),
+            xdg_toplevel::ResizeEdge::BottomRight,
+        );
+        assert_eq!(size, Size::from((920, 675)));
+        assert_eq!(location, Point::from((100, 80)));
+    }
+
+    #[test]
+    fn resizing_from_top_left_keeps_opposite_corner_anchored() {
+        let (size, location) = resized_window_geometry(
+            Size::<i32, Logical>::from((800, 600)),
+            Point::<i32, Logical>::from((100, 80)),
+            Point::<i32, Logical>::from((-50, -30)),
+            xdg_toplevel::ResizeEdge::TopLeft,
+        );
+        assert_eq!(size, Size::from((850, 630)));
+        assert_eq!(location, Point::from((50, 50)));
+    }
+
+    #[test]
+    fn resizing_clamps_dimensions_to_one_pixel() {
+        let (size, _) = resized_window_geometry(
+            Size::<i32, Logical>::from((400, 300)),
+            Point::<i32, Logical>::from((0, 0)),
+            Point::<i32, Logical>::from((-900, -900)),
+            xdg_toplevel::ResizeEdge::BottomRight,
+        );
+        assert_eq!(size, Size::from((1, 1)));
+    }
 
     #[test]
     fn high_resolution_axis_values_are_rounded() {
