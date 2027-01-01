@@ -2,12 +2,6 @@ name: Build NOVA ISO
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - 'profiles/nova/**'
-      - 'scripts/build-iso.sh'
-      - '.github/workflows/iso.yml'
 
 permissions:
   contents: read
@@ -24,6 +18,8 @@ jobs:
             -w /workspace \
             archlinux:latest \
             bash -euxo pipefail -c '
+              pacman-key --init
+              pacman-key --populate archlinux
               pacman -Syu --noconfirm archlinux-keyring archiso
               mkdir -p /workspace/out
               mkarchiso -v -w /tmp/nova-work -o /workspace/out /workspace/profiles/nova
