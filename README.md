@@ -89,6 +89,14 @@ En un equipo de compilación con Arch Linux, `archiso` y Rust/Cargo instalados, 
 sudo bash scripts/build-iso.sh
 ```
 
+Para abrir el selector interactivo de discos del instalador (solo inventario y vista previa, sin modificar unidades), ejecuta:
+
+```bash
+nova-installer --interactive
+```
+
+También puedes consultar el inventario con `nova-installer` o generar una vista previa explícita con `nova-installer --plan /dev/DEVICE`. **Ninguno de estos comandos particiona ni instala todavía.**
+
 Para ejecutar el diagnóstico de hardware en modo de solo lectura desde un sistema basado en Arch, utiliza:
 
 ```bash
