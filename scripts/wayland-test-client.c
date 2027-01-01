@@ -17,10 +17,13 @@ struct test_client {
     struct wl_compositor *compositor;
     struct wl_shm *shm;
     struct xdg_wm_base *wm_base;
+    struct wl_seat *seat;
+    struct wl_pointer *pointer;
     struct wl_surface *surface;
     struct xdg_surface *xdg_surface;
     struct xdg_toplevel *toplevel;
     int configured;
+    int pointer_pressed;
 };
 
 static void registry_global(void *data, struct wl_registry *registry,
@@ -32,6 +35,9 @@ static void registry_global(void *data, struct wl_registry *registry,
             &wl_compositor_interface, version < 4 ? version : 4);
     } else if (strcmp(interface, wl_shm_interface.name) == 0) {
         client->shm = wl_registry_bind(registry, name, &wl_shm_interface, 1);
+    } else if (strcmp(interface, wl_seat_interface.name) == 0) {
+        client->seat = wl_registry_bind(registry, name, &wl_seat_interface,
+            version < 5 ? version : 5);
     } else if (strcmp(interface, xdg_wm_base_interface.name) == 0) {
         client->wm_base = wl_registry_bind(registry, name,
             &xdg_wm_base_interface, 1);
@@ -43,6 +49,72 @@ static void registry_remove(void *data, struct wl_registry *registry,
 }
 static const struct wl_registry_listener registry_listener = {
     .global = registry_global, .global_remove = registry_remove
+};
+
+static void pointer_enter(void *data, struct wl_pointer *pointer, uint32_t serial,
+                          struct wl_surface *surface, wl_fixed_t sx, wl_fixed_t sy) {
+    (void)data; (void)pointer; (void)serial; (void)surface; (void)sx; (void)sy;
+}
+static void pointer_leave(void *data, struct wl_pointer *pointer, uint32_t serial,
+                          struct wl_surface *surface) {
+    (void)data; (void)pointer; (void)serial; (void)surface;
+}
+static void pointer_motion(void *data, struct wl_pointer *pointer, uint32_t time,
+                           wl_fixed_t sx, wl_fixed_t sy) {
+    (void)data; (void)pointer; (void)time; (void)sx; (void)sy;
+}
+static void pointer_button(void *data, struct wl_pointer *pointer, uint32_t serial,
+                           uint32_t time, uint32_t button, uint32_t state) {
+    (void)pointer; (void)serial; (void)time; (void)button;
+    struct test_client *client = data;
+    if (state == WL_POINTER_BUTTON_STATE_PRESSED)
+        client->pointer_pressed = 1;
+}
+static void pointer_axis(void *data, struct wl_pointer *pointer, uint32_t time,
+                         uint32_t axis, wl_fixed_t value) {
+    (void)data; (void)pointer; (void)time; (void)axis; (void)value;
+}
+static void pointer_frame(void *data, struct wl_pointer *pointer) {
+    (void)data; (void)pointer;
+}
+static void pointer_axis_source(void *data, struct wl_pointer *pointer, uint32_t source) {
+    (void)data; (void)pointer; (void)source;
+}
+static void pointer_axis_stop(void *data, struct wl_pointer *pointer, uint32_t time,
+                              uint32_t axis) {
+    (void)data; (void)pointer; (void)time; (void)axis;
+}
+static void pointer_axis_discrete(void *data, struct wl_pointer *pointer, uint32_t axis,
+                                  int32_t discrete) {
+    (void)data; (void)pointer; (void)axis; (void)discrete;
+}
+static void pointer_axis_value120(void *data, struct wl_pointer *pointer, uint32_t axis,
+                                  int32_t value120) {
+    (void)data; (void)pointer; (void)axis; (void)value120;
+}
+static void pointer_axis_relative_direction(void *data, struct wl_pointer *pointer,
+                                            uint32_t axis, uint32_t direction) {
+    (void)data; (void)pointer; (void)axis; (void)direction;
+}
+static const struct wl_pointer_listener pointer_listener = {
+    .enter = pointer_enter, .leave = pointer_leave, .motion = pointer_motion,
+    .button = pointer_button, .axis = pointer_axis, .frame = pointer_frame,
+    .axis_source = pointer_axis_source, .axis_stop = pointer_axis_stop,
+    .axis_discrete = pointer_axis_discrete, .axis_value120 = pointer_axis_value120,
+    .axis_relative_direction = pointer_axis_relative_direction
+};
+static void seat_capabilities(void *data, struct wl_seat *seat, uint32_t capabilities) {
+    struct test_client *client = data;
+    if ((capabilities & WL_SEAT_CAPABILITY_POINTER) && !client->pointer) {
+        client->pointer = wl_seat_get_pointer(seat);
+        wl_pointer_add_listener(client->pointer, &pointer_listener, client);
+    }
+}
+static void seat_name(void *data, struct wl_seat *seat, const char *name) {
+    (void)data; (void)seat; (void)name;
+}
+static const struct wl_seat_listener seat_listener = {
+    .capabilities = seat_capabilities, .name = seat_name
 };
 
 static void wm_ping(void *data, struct xdg_wm_base *wm_base, uint32_t serial) {
@@ -96,11 +168,16 @@ int main(void) {
     struct wl_registry *registry = wl_display_get_registry(client.display);
     wl_registry_add_listener(registry, &registry_listener, &client);
     if (wl_display_roundtrip(client.display) < 0 ||
-        !client.compositor || !client.shm || !client.wm_base) {
+        !client.compositor || !client.shm || !client.seat || !client.wm_base) {
         fprintf(stderr, "required compositor, shm or xdg-shell global missing\n");
         return 2;
     }
     xdg_wm_base_add_listener(client.wm_base, &wm_listener, &client);
+    wl_seat_add_listener(client.seat, &seat_listener, &client);
+    if (wl_display_roundtrip(client.display) < 0 || !client.pointer) {
+        fprintf(stderr, "NOVA seat did not advertise pointer capability\\n");
+        return 8;
+    }
 
     client.surface = wl_compositor_create_surface(client.compositor);
     client.xdg_surface = xdg_wm_base_get_xdg_surface(client.wm_base,
@@ -152,11 +229,21 @@ int main(void) {
 
     puts("NOVA_TEST_CLIENT_CONFIGURED");
     fflush(stdout);
+    while (!client.pointer_pressed) {
+        if (wl_display_dispatch(client.display) < 0) {
+            fprintf(stderr, "Wayland connection closed before pointer input arrived\\n");
+            return 9;
+        }
+    }
+    puts("NOVA_TEST_POINTER_BUTTON");
+    fflush(stdout);
 
     wl_buffer_destroy(buffer);
     wl_shm_pool_destroy(pool);
     munmap(pixels, size);
     close(fd);
+    wl_pointer_destroy(client.pointer);
+    wl_seat_destroy(client.seat);
     xdg_toplevel_destroy(client.toplevel);
     xdg_surface_destroy(client.xdg_surface);
     wl_surface_destroy(client.surface);
