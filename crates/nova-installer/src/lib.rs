@@ -1,7 +1,10 @@
 //! Read-only block-device inventory and safe planning for the NOVA installer.
 
 pub mod plan;
-pub use plan::{GptLayout, InstallPlan, InstallTarget, PartitionRange, PlanError, GPT_ALIGNMENT_BYTES, MIN_EFI_BYTES, MIN_ROOT_BYTES};
+pub use plan::{
+    GPT_ALIGNMENT_BYTES, GptLayout, InstallPlan, InstallTarget, MIN_EFI_BYTES, MIN_ROOT_BYTES,
+    PartitionRange, PlanError,
+};
 
 // This module deliberately does not open block devices for writing and does
 // not execute partitioning, formatting, or mount commands.
@@ -143,7 +146,8 @@ mod tests {
         let disk = temp.join("vda");
         fs::create_dir_all(disk.join("queue")).expect("create disk and queue");
         fs::write(disk.join("size"), "2097152").expect("write size");
-        fs::write(disk.join("queue/logical_block_size"), "4096").expect("write logical sector size");
+        fs::write(disk.join("queue/logical_block_size"), "4096")
+            .expect("write logical sector size");
         let devices = enumerate_from(Path::new(&temp)).expect("enumerate");
         assert_eq!(devices[0].size_bytes, 1_073_741_824);
         assert_eq!(devices[0].logical_sector_size, 4096);
