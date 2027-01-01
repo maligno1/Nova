@@ -450,9 +450,10 @@ impl NovaState {
             .filter(|surface| {
                 self.managed_windows.iter().any(|managed| {
                     managed.workspace == workspace
-                        && managed.window.toplevel().is_some_and(|toplevel| {
-                            toplevel.wl_surface() == surface
-                        })
+                        && managed
+                            .window
+                            .toplevel()
+                            .is_some_and(|toplevel| toplevel.wl_surface() == surface)
                 })
             });
         let next_focus = remembered_focus.or_else(|| {
