@@ -6,6 +6,45 @@ El objetivo a largo plazo es ofrecer un escritorio nativo de Wayland, con compos
 
 > **Estado:** prototipo experimental de ingeniería. El espacio de trabajo Rust incluye un compositor Wayland anidado basado en Smithay/Winit. CI crea una ventana xdg-shell real, adjunta un búfer de memoria compartida, inyecta eventos del teclado y del puntero del sistema anfitrión y comprueba el cierre de clientes y ventanas. La prueba con Xvfb omite el intercambio final de la ventana EGL del sistema anfitrión. Actualmente renderiza las ventanas mapeadas mediante Smithay Space, incluidas sus posiciones y el orden de apilamiento; desplaza las nuevas ventanas y eleva/enfoca una ventana al hacer clic sobre ella. Todavía no es un escritorio completo: siguen en desarrollo el ciclo de vida completo de las ventanas, el shell de NOVA, la sesión DRM/KMS nativa y la integración con la ISO live. Ya están implementados el movimiento básico del puntero y el envío de clics en el compositor anidado. No se declara compatibilidad funcional con HDR/VRR ni una instalación completa. El crate `nova-installer` solo ofrece actualmente un inventario de dispositivos de bloques en modo de solo lectura; todavía no puede particionar, formatear, montar ni instalar el sistema operativo.
 
+## Progreso del desarrollo
+
+**Última actualización: 1 de enero de 2027 · versión objetivo: 0.1 Experimental**
+
+Este seguimiento distingue lo implementado de lo que todavía está en desarrollo. «Parcial» significa que existe código inicial, pero no una función completa validada para uso diario.
+
+| Área | Estado | Implementado hasta ahora |
+|---|---|---|
+| Base Arch Linux / Archiso | Parcial | Perfil live AMD x86_64, paquetes base y flujo de construcción de ISO en GitHub Actions. |
+| Workspace Rust | Hecho | Crates `nova-core`, `nova-compositor`, `nova-session`, `nova-doctor` y `nova-installer`. |
+| Compositor Wayland | Parcial | Prototipo Smithay/Winit anidado; xdg-shell, SHM, entrada básica, mapeo de ventanas, posiciones escalonadas, apilamiento y foco al hacer clic. |
+| Sesión de escritorio / shell NOVA | Pendiente | Hay un lanzador mínimo; todavía no existe un shell completo con panel, menú, configuración ni gestor de ventanas terminado. |
+| Backend gráfico DRM/KMS | Pendiente | No hay sesión de compositor nativa sobre la GPU/VT; el backend actual es anidado sobre Winit. |
+| Diagnóstico AMD | Parcial | Herramienta de diagnóstico de solo lectura para detectar información de AMD, nodos DRM y Vulkan; falta validación exhaustiva en hardware real. |
+| Instalador | Parcial | Inventario de discos de solo lectura, validación de destino y vista previa de un esquema UEFI. No particiona, formatea ni instala. |
+| ISO arrancable | En validación | Existe un perfil Archiso y un workflow de construcción. El arranque y la experiencia completa de NOVA deben validarse; incluir binarios no equivale a ofrecer un escritorio funcional. |
+| HDR10 / VRR | Pendiente | Objetivos de diseño, todavía sin implementación ni pruebas funcionales de extremo a extremo. |
+| Pruebas automatizadas | Parcial | CI ejecuta formato, Clippy, tests, compilación release y smoke test del compositor anidado. La suite debe seguir ampliándose. |
+
+### Qué funciona actualmente
+
+- El compositor experimental puede crear una sesión Wayland anidada y gestionar superficies xdg-shell con búferes SHM.
+- Se procesa entrada básica de teclado y puntero; se pueden elevar y enfocar ventanas al hacer clic.
+- El instalador puede enumerar discos completos sin escribir en ellos y validar una propuesta básica de particionado UEFI.
+- El repositorio tiene workflows de GitHub Actions para calidad Rust y construcción de la ISO.
+
+### Qué falta para NOVA OS 0.1
+
+1. Completar el ciclo de vida de ventanas y construir el shell de escritorio NOVA.
+2. Implementar y probar el backend DRM/KMS/GBM nativo, incluida la gestión de VT y dispositivos.
+3. Integrar el arranque live con el inicio real de la sesión gráfica y una experiencia de usuario no privilegiada.
+4. Desarrollar el instalador guiado: selección y confirmación de disco, particionado, sistemas de archivos, despliegue del sistema, configuración inicial y gestor de arranque. Probarlo primero en discos virtuales desechables.
+5. Arrancar y probar la ISO en una máquina virtual y en hardware AMD compatible; publicar resultados y hashes.
+6. Investigar HDR y VRR después de disponer de una ruta gráfica nativa verificable.
+
+### Estado de CI
+
+Los resultados cambian con cada commit. Consulta [las ejecuciones de GitHub Actions](https://github.com/maligno1/Nova/actions) para ver el estado actual. En la última revisión, formato y Clippy pasaron, pero una prueba del instalador detectó un caso de desbordamiento que se está corrigiendo; por tanto, esa ejecución no debe considerarse verde.
+
 ## Principios
 
 - Componentes del escritorio propios, escritos en Rust.
