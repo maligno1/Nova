@@ -11,6 +11,10 @@ name = "nova-core"
 version = "0.1.0"
 
 [[package]]
+name = "nova-doctor"
+version = "0.1.0"
+
+[[package]]
 name = "nova-session"
 version = "0.1.0"
 dependencies = [
