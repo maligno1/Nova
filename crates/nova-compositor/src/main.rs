@@ -443,26 +443,26 @@ impl NovaState {
             self.space.map_element(window, target, false);
         }
 
-        let remembered_focus = self
+        let workspace_windows = self
+            .managed_windows
+            .iter()
+            .filter(|managed| managed.workspace == workspace)
+            .map(|managed| managed.window.clone())
+            .collect::<Vec<_>>();
+        let remembered_index = self
             .workspace_focus
             .get(workspace)
-            .and_then(Clone::clone)
-            .filter(|surface| {
-                self.managed_windows.iter().any(|managed| {
-                    managed.workspace == workspace
-                        && managed
-                            .window
-                            .toplevel()
-                            .is_some_and(|toplevel| toplevel.wl_surface() == surface)
+            .and_then(Option::as_ref)
+            .and_then(|remembered| {
+                workspace_windows.iter().position(|window| {
+                    window
+                        .toplevel()
+                        .is_some_and(|toplevel| toplevel.wl_surface() == remembered)
                 })
             });
-        let next_focus = remembered_focus.or_else(|| {
-            self.managed_windows
-                .iter()
-                .find(|managed| managed.workspace == workspace)
-                .and_then(|managed| managed.window.toplevel())
-                .map(|toplevel| toplevel.wl_surface().clone())
-        });
+        let next_focus = workspace_focus_index(remembered_index, workspace_windows.len())
+            .and_then(|index| workspace_windows[index].toplevel())
+            .map(|toplevel| toplevel.wl_surface().clone());
         if let Some(surface) = next_focus {
             self.focus_window(surface, SERIAL_COUNTER.next_serial());
         } else {
@@ -894,6 +894,13 @@ fn next_window_index(current_index: Option<usize>, window_count: usize) -> Optio
     })
 }
 
+fn workspace_focus_index(remembered_index: Option<usize>, window_count: usize) -> Option<usize> {
+    if window_count == 0 {
+        return None;
+    }
+    Some(remembered_index.filter(|index| *index < window_count).unwrap_or(0))
+}
+
 fn resized_window_geometry(
     initial_size: Size<i32, Logical>,
     initial_location: Point<i32, Logical>,
@@ -1022,6 +1029,14 @@ mod tests {
     #[test]
     fn alt_tab_starts_at_first_window_without_current_focus() {
         assert_eq!(super::next_window_index(None, 3), Some(0));
+    }
+
+    #[test]
+    fn workspace_restores_remembered_window_or_falls_back_to_first() {
+        assert_eq!(super::workspace_focus_index(Some(2), 3), Some(2));
+        assert_eq!(super::workspace_focus_index(Some(8), 3), Some(0));
+        assert_eq!(super::workspace_focus_index(None, 3), Some(0));
+        assert_eq!(super::workspace_focus_index(Some(0), 0), None);
     }
 
     #[test]
