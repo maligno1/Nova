@@ -72,6 +72,7 @@ pub enum PlanError {
     PartitionsExceedDisk,
     DiskTooSmallForGpt,
     UnsupportedLogicalSectorSize,
+    DiskCapacityNotSectorAligned,
 }
 
 impl std::fmt::Display for PlanError {
@@ -85,6 +86,7 @@ impl std::fmt::Display for PlanError {
             Self::PartitionsExceedDisk => "requested partitions exceed the selected disk capacity",
             Self::DiskTooSmallForGpt => "disk is too small for GPT metadata and aligned partitions",
             Self::UnsupportedLogicalSectorSize => "logical sector size must be 512 or 4096 bytes",
+            Self::DiskCapacityNotSectorAligned => "disk capacity is not a multiple of its logical sector size",
         };
         f.write_str(message)
     }
@@ -145,6 +147,13 @@ impl InstallPlan {
         }
         if self.target.size_bytes == 0 {
             return Err(PlanError::UnknownDiskCapacity);
+        }
+        let sector = u64::from(self.target.logical_sector_size);
+        if !matches!(sector, 512 | 4096) {
+            return Err(PlanError::UnsupportedLogicalSectorSize);
+        }
+        if self.target.size_bytes % sector != 0 {
+            return Err(PlanError::DiskCapacityNotSectorAligned);
         }
 
         // Check arithmetic before minimum sizes so overflow is never masked by
@@ -239,6 +248,17 @@ mod tests {
         assert_eq!(
             plan.gpt_layout(),
             Err(PlanError::UnsupportedLogicalSectorSize)
+        );
+    }
+
+    #[test]
+    fn rejects_disk_capacity_not_aligned_to_logical_sector_size() {
+        let mut plan = valid_plan();
+        plan.target.logical_sector_size = 4096;
+        plan.target.size_bytes -= 512;
+        assert_eq!(
+            plan.validate(),
+            Err(PlanError::DiskCapacityNotSectorAligned)
         );
     }
 
