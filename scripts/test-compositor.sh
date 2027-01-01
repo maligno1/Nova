@@ -30,7 +30,7 @@ if [[ ! -x "${COMPOSITOR}" ]]; then
     echo "Compositor binary is missing or not executable: ${COMPOSITOR}" >&2
     exit 1
 fi
-for command in Xvfb wayland-info; do
+for command in Xvfb wayland-info wayland-scanner cc pkg-config; do
     if ! command -v "${command}" >/dev/null 2>&1; then
         echo "Required command not found: ${command}" >&2
         exit 1
@@ -80,4 +80,18 @@ for interface in wl_compositor wl_shm wl_seat xdg_wm_base; do
         exit 1
     fi
 done
-echo "NOVA nested compositor smoke test passed: client connected; wl_compositor, wl_shm, wl_seat and xdg_wm_base are available."
+PROTO_DIR="/usr/share/wayland-protocols/stable/xdg-shell"
+wayland-scanner client-header "${PROTO_DIR}/xdg-shell.xml" "${RUNTIME_DIR}/xdg-shell-client-protocol.h"
+wayland-scanner private-code "${PROTO_DIR}/xdg-shell.xml" "${RUNTIME_DIR}/xdg-shell-protocol.c"
+cc -std=c11 -Wall -Wextra -Werror -I"${RUNTIME_DIR}" \
+    "${ROOT_DIR}/scripts/wayland-test-client.c" \
+    "${RUNTIME_DIR}/xdg-shell-protocol.c" \
+    -o "${RUNTIME_DIR}/nova-wayland-test-client" \
+    $(pkg-config --cflags --libs wayland-client)
+
+WAYLAND_DISPLAY="${NOVA_WAYLAND_SOCKET}" timeout 15s \
+    "${RUNTIME_DIR}/nova-wayland-test-client" >"${RUNTIME_DIR}/client.log"
+grep -q "NOVA_TEST_CLIENT_CONFIGURED" "${RUNTIME_DIR}/client.log"
+grep -q "NOVA: new Wayland toplevel focused" "${LOG_FILE}"
+grep -q "NOVA: Wayland surface committed" "${LOG_FILE}"
+echo "NOVA nested compositor integration test passed: xdg toplevel configured, shm buffer committed, and client disconnected cleanly."
