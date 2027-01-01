@@ -243,7 +243,12 @@ mod tests {
         assert_eq!(layout.efi.size_bytes(512), Some(MIN_EFI_BYTES));
         assert_eq!(layout.efi.end_lba, layout.root.start_lba);
         assert_eq!(layout.root.size_bytes(512), Some(plan.root_bytes));
-        assert!(layout.root.size_bytes(512).is_some_and(|size| size >= MIN_ROOT_BYTES));
+        assert!(
+            layout
+                .root
+                .size_bytes(512)
+                .is_some_and(|size| size >= MIN_ROOT_BYTES)
+        );
     }
 
     #[test]
@@ -255,7 +260,12 @@ mod tests {
         assert_eq!(layout.root.start_lba * 4096 % GPT_ALIGNMENT_BYTES, 0);
         assert_eq!(layout.efi.size_bytes(4096), Some(MIN_EFI_BYTES));
         assert_eq!(layout.root.size_bytes(4096), Some(plan.root_bytes));
-        assert!(layout.root.size_bytes(4096).is_some_and(|size| size >= MIN_ROOT_BYTES));
+        assert!(
+            layout
+                .root
+                .size_bytes(4096)
+                .is_some_and(|size| size >= MIN_ROOT_BYTES)
+        );
     }
 
     #[test]
