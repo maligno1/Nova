@@ -10,12 +10,15 @@ INFO_FILE="${RUNTIME_DIR}/wayland-info.txt"
 COMPOSITOR_PID=""
 XVFB_PID=""
 CLIENT_PID=""
+SECOND_CLIENT_PID=""
 
 cleanup() {
-    if [[ -n "${CLIENT_PID}" ]]; then
-        kill "${CLIENT_PID}" 2>/dev/null || true
-        wait "${CLIENT_PID}" 2>/dev/null || true
-    fi
+    for pid in "${CLIENT_PID}" "${SECOND_CLIENT_PID}"; do
+        if [[ -n "${pid}" ]]; then
+            kill "${pid}" 2>/dev/null || true
+            wait "${pid}" 2>/dev/null || true
+        fi
+    done
     if [[ -n "${COMPOSITOR_PID}" ]]; then
         kill "${COMPOSITOR_PID}" 2>/dev/null || true
         wait "${COMPOSITOR_PID}" 2>/dev/null || true
@@ -114,19 +117,33 @@ cc -std=c11 -Wall -Wextra -Werror -I"${RUNTIME_DIR}" \
     $(pkg-config --cflags --libs wayland-client)
 
 WAYLAND_DISPLAY="${NOVA_WAYLAND_SOCKET}" timeout 15s \
-    "${RUNTIME_DIR}/nova-wayland-test-client" >"${RUNTIME_DIR}/client.log" 2>&1 &
+    "${RUNTIME_DIR}/nova-wayland-test-client" >"${RUNTIME_DIR}/client-one.log" 2>&1 &
 CLIENT_PID=$!
-for _ in $(seq 1 50); do
-    if grep -q "NOVA_TEST_CLIENT_CONFIGURED" "${RUNTIME_DIR}/client.log"; then
-        break
-    fi
-    if ! kill -0 "${CLIENT_PID}" 2>/dev/null; then
-        cat "${RUNTIME_DIR}/client.log" >&2
+WAYLAND_DISPLAY="${NOVA_WAYLAND_SOCKET}" timeout 15s \
+    "${RUNTIME_DIR}/nova-wayland-test-client" >"${RUNTIME_DIR}/client-two.log" 2>&1 &
+SECOND_CLIENT_PID=$!
+for log in "${RUNTIME_DIR}/client-one.log" "${RUNTIME_DIR}/client-two.log"; do
+    for _ in $(seq 1 50); do
+        if grep -q "NOVA_TEST_CLIENT_CONFIGURED" "${log}"; then break; fi
+        sleep 0.1
+    done
+    if ! grep -q "NOVA_TEST_CLIENT_CONFIGURED" "${log}"; then
+        echo "A Wayland test client did not receive xdg configure." >&2
+        cat "${log}" >&2
         exit 1
     fi
+done
+for _ in $(seq 1 50); do
+    focused="$(grep -c "NOVA: new Wayland toplevel focused" "${LOG_FILE}" || true)"
+    if [[ "${focused}" -ge 2 ]]; then break; fi
     sleep 0.1
 done
-grep -q "NOVA_TEST_CLIENT_CONFIGURED" "${RUNTIME_DIR}/client.log"
+focused="$(grep -c "NOVA: new Wayland toplevel focused" "${LOG_FILE}" || true)"
+if [[ "${focused}" -lt 2 ]]; then
+    echo "The compositor did not map and focus two independent toplevels." >&2
+    cat "${LOG_FILE}" >&2
+    exit 1
+fi
 WINDOW_ID="$(xdotool search --onlyvisible --name Smithay | head -n 1)"
 if [[ -z "${WINDOW_ID}" ]]; then
     echo "Could not locate the nested NOVA host window for pointer injection." >&2
@@ -135,39 +152,43 @@ fi
 xdotool windowfocus --sync "${WINDOW_ID}"
 xdotool mousemove --window "${WINDOW_ID}" 100 100 click 1
 for _ in $(seq 1 50); do
-    if grep -q "NOVA_TEST_POINTER_BUTTON" "${RUNTIME_DIR}/client.log"; then break; fi
-    if ! kill -0 "${CLIENT_PID}" 2>/dev/null; then cat "${RUNTIME_DIR}/client.log" >&2; exit 1; fi
+    if grep -q "NOVA_TEST_POINTER_BUTTON" "${RUNTIME_DIR}/client-one.log" "${RUNTIME_DIR}/client-two.log"; then break; fi
     sleep 0.1
 done
-if ! grep -q "NOVA_TEST_POINTER_BUTTON" "${RUNTIME_DIR}/client.log"; then
-    echo "Wayland client did not receive the injected pointer button." >&2
-    cat "${RUNTIME_DIR}/client.log" >&2; cat "${LOG_FILE}" >&2; exit 1
+if ! grep -q "NOVA_TEST_POINTER_BUTTON" "${RUNTIME_DIR}/client-one.log" "${RUNTIME_DIR}/client-two.log"; then
+    echo "Neither Wayland client received the injected pointer button." >&2
+    cat "${RUNTIME_DIR}/client-one.log" "${RUNTIME_DIR}/client-two.log" >&2; cat "${LOG_FILE}" >&2; exit 1
 fi
 xdotool key a
 for _ in $(seq 1 50); do
-    if grep -q "NOVA_TEST_KEYBOARD_KEY" "${RUNTIME_DIR}/client.log"; then break; fi
-    if ! kill -0 "${CLIENT_PID}" 2>/dev/null; then cat "${RUNTIME_DIR}/client.log" >&2; exit 1; fi
+    if grep -q "NOVA_TEST_KEYBOARD_KEY" "${RUNTIME_DIR}/client-one.log" "${RUNTIME_DIR}/client-two.log"; then break; fi
     sleep 0.1
 done
-if ! grep -q "NOVA_TEST_KEYBOARD_KEY" "${RUNTIME_DIR}/client.log"; then
-    echo "Wayland client did not receive the injected keyboard key." >&2
-    cat "${RUNTIME_DIR}/client.log" >&2; cat "${LOG_FILE}" >&2; exit 1
+if ! grep -q "NOVA_TEST_KEYBOARD_KEY" "${RUNTIME_DIR}/client-one.log" "${RUNTIME_DIR}/client-two.log"; then
+    echo "Neither Wayland client received the injected keyboard key." >&2
+    cat "${RUNTIME_DIR}/client-one.log" "${RUNTIME_DIR}/client-two.log" >&2; cat "${LOG_FILE}" >&2; exit 1
 fi
-wait "${CLIENT_PID}"
+for pid in "${CLIENT_PID}" "${SECOND_CLIENT_PID}"; do
+    kill "${pid}" 2>/dev/null || true
+    wait "${pid}" 2>/dev/null || true
+done
 CLIENT_PID=""
+SECOND_CLIENT_PID=""
 grep -q "NOVA: new Wayland toplevel focused" "${LOG_FILE}"
 grep -q "NOVA: Wayland surface committed" "${LOG_FILE}"
 for _ in $(seq 1 50); do
     disconnected="$(grep -c "NOVA: Wayland client disconnected" "${LOG_FILE}" || true)"
-    if [[ "${disconnected}" -ge 2 ]] && grep -q "NOVA: Wayland toplevel unmapped" "${LOG_FILE}"; then
+    unmapped="$(grep -c "NOVA: Wayland toplevel unmapped" "${LOG_FILE}" || true)"
+    if [[ "${disconnected}" -ge 3 ]] && [[ "${unmapped}" -ge 2 ]]; then
         break
     fi
     sleep 0.1
 done
 disconnected="$(grep -c "NOVA: Wayland client disconnected" "${LOG_FILE}" || true)"
-if [[ "${disconnected}" -lt 2 ]] || ! grep -q "NOVA: Wayland toplevel unmapped" "${LOG_FILE}"; then
-    echo "Wayland client teardown or xdg toplevel unmapping was not observed." >&2
+unmapped="$(grep -c "NOVA: Wayland toplevel unmapped" "${LOG_FILE}" || true)"
+if [[ "${disconnected}" -lt 3 ]] || [[ "${unmapped}" -lt 2 ]]; then
+    echo "Both Wayland clients did not disconnect and unmap their toplevels." >&2
     cat "${LOG_FILE}" >&2
     exit 1
 fi
-echo "NOVA nested compositor integration test passed: xdg toplevel configured, shm buffer committed, pointer click and keyboard key delivered, and toplevel/client teardown observed."
+echo "NOVA nested compositor integration test passed: two independent xdg toplevels mapped, pointer and keyboard input delivered, and both toplevels/clients torn down."
