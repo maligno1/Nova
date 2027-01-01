@@ -95,9 +95,12 @@ jobs:
           }
           trap cleanup EXIT
           for _ in $(seq 1 120); do
-            if grep -Eqi 'Reached target Multi-User System|Reached target Graphical Interface|Welcome to NOVA' "${log}" 2>/dev/null; then
+            # systemd emits ANSI color/control sequences on the serial console.
+            # Strip them before matching the boot target so the test checks the
+            # actual boot result rather than the terminal's presentation codes.
+            if sed -E 's/\x1B\[[0-9;?]*[[:alpha:]]//g' "${log}" 2>/dev/null | tr -d '\r' | grep -Eqi 'Reached target Multi-User System|Reached target Graphical Interface|Welcome to NOVA'; then
               echo "NOVA live environment reached its systemd multi-user target under UEFI."
-              tail -n 80 "${log}"
+              sed -E 's/\x1B\[[0-9;?]*[[:alpha:]]//g' "${log}" | tr -d '\r' | tail -n 80
               exit 0
             fi
             if ! kill -0 "${qemu_pid}" 2>/dev/null; then
@@ -108,7 +111,7 @@ jobs:
             sleep 1
           done
           echo "Timed out waiting for the NOVA live multi-user target." >&2
-          cat "${log}" >&2 || true
+          sed -E 's/\x1B\[[0-9;?]*[[:alpha:]]//g' "${log}" | tr -d '\r' >&2 || true
           exit 1
       - uses: actions/upload-artifact@v4
         with:
