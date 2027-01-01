@@ -705,7 +705,7 @@ delegate_data_device!(NovaState);
 
 #[cfg(test)]
 mod tests {
-    use super::{axis_v120, resized_window_geometry};
+    use super::{axis_v120, resized_window_geometry, xdg_toplevel, Logical, Point, Size};
 
     #[test]
     fn resizing_from_right_and_bottom_keeps_origin() {
