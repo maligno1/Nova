@@ -129,7 +129,7 @@ if ! grep -q "NOVA_TEST_CLIENT_CONFIGURED" "${RUNTIME_DIR}/client-one.log"; then
     cat "${RUNTIME_DIR}/client-one.log" >&2
     exit 1
 fi
-WAYLAND_DISPLAY="${NOVA_WAYLAND_SOCKET}" timeout 15s \
+NOVA_TEST_WAIT_CLOSE=1 WAYLAND_DISPLAY="${NOVA_WAYLAND_SOCKET}" timeout 15s \
     "${RUNTIME_DIR}/nova-wayland-test-client" >"${RUNTIME_DIR}/client-two.log" 2>&1 &
 SECOND_CLIENT_PID=$!
 for _ in $(seq 1 50); do
@@ -196,6 +196,16 @@ if ! grep -q "NOVA_TEST_KEYBOARD_KEY" "${RUNTIME_DIR}/client-two.log"; then
     echo "Second Wayland toplevel did not receive keyboard focus after click-to-raise." >&2
     cat "${RUNTIME_DIR}/client-one.log" "${RUNTIME_DIR}/client-two.log" >&2; cat "${LOG_FILE}" >&2; exit 1
 fi
+# Alt+F4 is handled by NOVA and must be translated to xdg_toplevel.close.
+xdotool key alt+F4
+for _ in $(seq 1 50); do
+    if grep -q "NOVA_TEST_TOPLEVEL_CLOSE" "${RUNTIME_DIR}/client-two.log"; then break; fi
+    sleep 0.1
+done
+if ! grep -q "NOVA_TEST_TOPLEVEL_CLOSE" "${RUNTIME_DIR}/client-two.log"; then
+    echo "Alt+F4 did not produce an xdg_toplevel close request for the focused window." >&2
+    cat "${RUNTIME_DIR}/client-one.log" "${RUNTIME_DIR}/client-two.log" >&2; cat "${LOG_FILE}" >&2; exit 1
+fi
 for pid in "${CLIENT_PID}" "${SECOND_CLIENT_PID}"; do
     kill "${pid}" 2>/dev/null || true
     wait "${pid}" 2>/dev/null || true
@@ -219,4 +229,4 @@ if [[ "${disconnected}" -lt 3 ]] || [[ "${unmapped}" -lt 2 ]]; then
     cat "${LOG_FILE}" >&2
     exit 1
 fi
-echo "NOVA nested compositor integration test passed: two independent xdg toplevels mapped, each received pointer and keyboard input after focus changes, and both toplevels/clients torn down."
+echo "NOVA nested compositor integration test passed: two independent xdg toplevels mapped, each received pointer and keyboard input after focus changes, Alt+F4 emitted xdg_toplevel.close, and both toplevels/clients torn down."
