@@ -346,8 +346,8 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                 let horizontal_v120 = event.amount_v120(Axis::Horizontal);
                 let vertical_v120 = event.amount_v120(Axis::Vertical);
 
-                let mut frame = AxisFrame::new(Event::<winit::WinitInput>::time_msec(&event))
-                    .source(source);
+                let mut frame =
+                    AxisFrame::new(Event::<winit::WinitInput>::time_msec(&event)).source(source);
                 if horizontal != 0.0 {
                     frame = frame.value(Axis::Horizontal, horizontal);
                     if let Some(value) = horizontal_v120 {
