@@ -351,13 +351,13 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                 if horizontal != 0.0 {
                     frame = frame.value(Axis::Horizontal, horizontal);
                     if let Some(value) = horizontal_v120 {
-                        frame = frame.v120(Axis::Horizontal, value as i32);
+                        frame = frame.v120(Axis::Horizontal, axis_v120(value));
                     }
                 }
                 if vertical != 0.0 {
                     frame = frame.value(Axis::Vertical, vertical);
                     if let Some(value) = vertical_v120 {
-                        frame = frame.v120(Axis::Vertical, value as i32);
+                        frame = frame.v120(Axis::Vertical, axis_v120(value));
                     }
                 }
                 if source == AxisSource::Finger {
@@ -462,6 +462,15 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
 
     tracing::info!("NOVA nested compositor stopped");
     Ok(())
+}
+
+// Smithay exposes high-resolution wheel values as f64; clamp before converting
+// to the integer 120ths protocol unit to avoid overflow on unusual devices.
+#[allow(clippy::cast_possible_truncation)]
+fn axis_v120(value: f64) -> i32 {
+    value
+        .round()
+        .clamp(f64::from(i32::MIN), f64::from(i32::MAX)) as i32
 }
 
 fn send_frame_callbacks(surface: &WlSurface, time: u32) {
