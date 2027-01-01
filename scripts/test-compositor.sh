@@ -57,7 +57,7 @@ export NOVA_WAYLAND_SOCKET="wayland-nova"
 COMPOSITOR_PID=$!
 
 for _ in $(seq 1 300); do
-    if [[ -S "${XDG_RUNTIME_DIR}/${NOVA_WAYLAND_SOCKET}" ]] && grep -q "NOVA nested compositor started" "${LOG_FILE}"; then
+    if [[ -S "${XDG_RUNTIME_DIR}/${NOVA_WAYLAND_SOCKET}" ]] && grep -q "NOVA nested compositor started" "${LOG_FILE}" && grep -q "NOVA: first frame submitted" "${LOG_FILE}"; then
         break
     fi
     if ! kill -0 "${COMPOSITOR_PID}" 2>/dev/null; then
@@ -67,7 +67,7 @@ for _ in $(seq 1 300); do
     sleep 0.1
 done
 
-if [[ ! -S "${XDG_RUNTIME_DIR}/${NOVA_WAYLAND_SOCKET}" ]] || ! grep -q "NOVA nested compositor started" "${LOG_FILE}"; then
+if [[ ! -S "${XDG_RUNTIME_DIR}/${NOVA_WAYLAND_SOCKET}" ]] || ! grep -q "NOVA nested compositor started" "${LOG_FILE}" || ! grep -q "NOVA: first frame submitted" "${LOG_FILE}"; then
     echo "Compositor did not finish initialization and create its Wayland socket in time." >&2
     exit 1
 fi
@@ -94,4 +94,11 @@ WAYLAND_DISPLAY="${NOVA_WAYLAND_SOCKET}" timeout 15s \
 grep -q "NOVA_TEST_CLIENT_CONFIGURED" "${RUNTIME_DIR}/client.log"
 grep -q "NOVA: new Wayland toplevel focused" "${LOG_FILE}"
 grep -q "NOVA: Wayland surface committed" "${LOG_FILE}"
+for _ in $(seq 1 50); do
+    if grep -q "NOVA: Wayland client disconnected" "${LOG_FILE}"; then
+        break
+    fi
+    sleep 0.1
+done
+grep -q "NOVA: Wayland client disconnected" "${LOG_FILE}"
 echo "NOVA nested compositor integration test passed: xdg toplevel configured, shm buffer committed, and client disconnected cleanly."
