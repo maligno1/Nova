@@ -20,7 +20,7 @@ Este seguimiento distingue lo implementado de lo que todavía está en desarroll
 | Sesión de escritorio / shell NOVA | Pendiente | Hay un lanzador mínimo; todavía no existe un shell completo con panel, menú, configuración ni gestor de ventanas terminado. |
 | Backend gráfico DRM/KMS | Pendiente | No hay sesión de compositor nativa sobre la GPU/VT; el backend actual es anidado sobre Winit. |
 | Diagnóstico AMD | Parcial | Herramienta de diagnóstico de solo lectura para detectar información de AMD, nodos DRM y Vulkan; falta validación exhaustiva en hardware real. |
-| Instalador | Parcial | Inventario de discos de solo lectura, selección interactiva, validación del destino y vista previa UEFI. Capacidades malformadas o con desbordamiento se tratan como desconocidas. No particiona, formatea ni instala. |
+| Instalador | Parcial | Inventario de discos de solo lectura, selección interactiva, validación del destino y cálculo de geometría GPT UEFI con alineación de 1 MiB y reserva de metadatos GPT secundarios. Capacidades malformadas o con desbordamiento se tratan como desconocidas. No particiona, formatea ni instala. |
 | ISO arrancable | En validación | Existe un perfil Archiso y un workflow de construcción. El arranque y la experiencia completa de NOVA deben validarse; incluir binarios no equivale a ofrecer un escritorio funcional. |
 | HDR10 / VRR | Pendiente | Objetivos de diseño, todavía sin implementación ni pruebas funcionales de extremo a extremo. |
 | Pruebas automatizadas | Parcial | CI ejecuta formato, Clippy, tests, compilación release y smoke test del compositor anidado. La suite debe seguir ampliándose. |
@@ -29,7 +29,7 @@ Este seguimiento distingue lo implementado de lo que todavía está en desarroll
 
 - El compositor experimental puede crear una sesión Wayland anidada y gestionar superficies xdg-shell con búferes SHM.
 - Se procesa entrada básica de teclado y puntero; se pueden elevar y enfocar ventanas al hacer clic.
-- El instalador enumera discos completos sin escribir en ellos, permite seleccionar uno interactivamente y muestra una propuesta UEFI. La conversión de sectores a bytes usa aritmética comprobada; las capacidades inválidas quedan como desconocidas y no sirven para generar un plan. Sigue siendo una vista previa no destructiva.
+- El instalador enumera discos completos sin escribir en ellos, permite seleccionar uno interactivamente y calcula rangos GPT UEFI alineados a 1 MiB, preservando el espacio de metadatos GPT de respaldo. La conversión de sectores a bytes usa aritmética comprobada; las capacidades inválidas quedan como desconocidas y no sirven para generar un plan. Sigue siendo una vista previa no destructiva.
 - El repositorio tiene workflows de GitHub Actions para calidad Rust y construcción de la ISO.
 
 ### Qué falta para NOVA OS 0.1
