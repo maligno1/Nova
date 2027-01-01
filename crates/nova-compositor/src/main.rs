@@ -358,7 +358,9 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
             display.flush_clients()?;
         }
 
-        backend.submit(Some(&[damage]))?;
+        // Use a full swap instead of EGL swap-with-damage: the latter is unreliable
+        // with the software EGL surface used by the nested Xvfb integration test.
+        backend.submit(None)?;
         if !first_frame_submitted {
             tracing::info!("NOVA: first frame submitted");
             first_frame_submitted = true;
