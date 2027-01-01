@@ -328,7 +328,7 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                 // Linux input-event-codes.h: KEY_F4 = 62. Keep the shortcut
                 // compositor-owned so applications receive a normal xdg close.
                 if key_state == smithay::backend::input::KeyState::Pressed
-                    && key_code == 62.into()
+                    && key_code == 62u32.into()
                     && keyboard.modifier_state().alt
                 {
                     state.close_focused_window();
