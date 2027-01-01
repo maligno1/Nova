@@ -8,7 +8,7 @@ use std::{os::unix::io::OwnedFd, sync::Arc, time::Instant};
 
 use smithay::{
     backend::{
-        input::{InputEvent, KeyboardKeyEvent, PointerButtonEvent, PointerMotionEvent},
+        input::{Event, InputEvent, KeyboardKeyEvent, PointerButtonEvent, PointerMotionEvent},
         renderer::{
             Color32F, Frame, Renderer,
             element::{
@@ -24,7 +24,7 @@ use smithay::{
     desktop::{Space, Window, WindowSurfaceType},
     input::{
         Seat, SeatHandler, SeatState,
-        keyboard::{FilterResult, KeyState, XkbConfig},
+        keyboard::{FilterResult, XkbConfig},
         pointer::{ButtonEvent, MotionEvent, PointerHandle},
     },
     reexports::wayland_server::{Display, protocol::wl_seat},
@@ -271,7 +271,7 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                 let serial = SERIAL_COUNTER.next_serial();
                 let state_button = wl_pointer::ButtonState::from(event.state());
                 if state_button == wl_pointer::ButtonState::Pressed {
-                    if let Some((surface, _)) = state.pointer.current_focus() {
+                    if let Some(surface) = state.pointer.current_focus() {
                         keyboard.set_focus(&mut state, Some(surface), serial);
                     }
                 }
