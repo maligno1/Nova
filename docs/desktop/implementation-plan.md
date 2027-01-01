@@ -1,6 +1,6 @@
 # NOVA Desktop — first graphical prototype
 
-Status: implementation plan; no graphical desktop is claimed to exist yet.
+Status: experimental nested compositor prototype exists; a complete graphical desktop is not yet available.
 
 ## Goal
 
@@ -39,10 +39,10 @@ Shell surfaces should use Wayland layer-shell where supported, with a documented
 
 ## Acceptance criteria
 
-A prototype is only called functional when:
+Current verified baseline: CI builds the compositor, starts it under Xvfb/software rendering, connects a Wayland client and checks required protocol globals. This does not verify visible window presentation or real hardware input.\n\nA prototype is only called functionally interactive when:
 - It starts without panic and reports the selected backend.
-- A Wayland client can connect and display a window.
-- Keyboard and pointer input reach the client.
+- A Wayland client can connect, create a toplevel and display a window.
+- Keyboard and pointer input reach the correctly focused client.
 - The compositor exits cleanly and releases its session resources.
 - The live ISO starts the intended NOVA session without requiring a pre-existing desktop.
 
