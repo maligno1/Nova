@@ -50,8 +50,12 @@ fn enumerate_from(root: &Path) -> io::Result<Vec<BlockDevice>> {
         let sysfs = entry.path();
 
         // Partitions have a "partition" attribute; only list whole devices.
-        if sysfs.join("partition").exists() {
-            continue;
+        // If sysfs cannot tell us whether this entry is a partition, abort
+        // discovery instead of accidentally offering a partition as a disk.
+        match fs::symlink_metadata(sysfs.join("partition")) {
+            Ok(_) => continue,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error),
         }
 
         // sysfs reports 512-byte sectors. Treat malformed values and
