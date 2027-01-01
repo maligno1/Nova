@@ -2,10 +2,6 @@ name: Build NOVA ISO
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - 'profiles/nova/packages.x86_64'
 
 permissions:
   contents: read
