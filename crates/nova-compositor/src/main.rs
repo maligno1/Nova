@@ -898,7 +898,11 @@ fn workspace_focus_index(remembered_index: Option<usize>, window_count: usize) -
     if window_count == 0 {
         return None;
     }
-    Some(remembered_index.filter(|index| *index < window_count).unwrap_or(0))
+    Some(
+        remembered_index
+            .filter(|index| *index < window_count)
+            .unwrap_or(0),
+    )
 }
 
 fn resized_window_geometry(
