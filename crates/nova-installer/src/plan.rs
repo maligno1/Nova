@@ -293,7 +293,7 @@ mod tests {
         let mut plan = valid_plan();
         plan.root_bytes = 16 * 1024 * 1024 * 1024;
         let layout = plan.gpt_layout().expect("valid GPT layout");
-        assert_eq!(layout.root.size_bytes(512), plan.root_bytes);
+        assert_eq!(layout.root.size_bytes(512), Some(plan.root_bytes));
         assert!(layout.root.end_lba < plan.target.size_bytes / 512 - 33);
     }
 
