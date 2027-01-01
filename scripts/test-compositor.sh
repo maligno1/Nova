@@ -64,11 +64,11 @@ XVFB_DISPLAY="$(cat "${XVFB_DISPLAY_FILE}")"
 export DISPLAY=":${XVFB_DISPLAY}"
 
 export NOVA_WAYLAND_SOCKET="wayland-nova"
-"${COMPOSITOR}" >"${LOG_FILE}" 2>&1 &
+NOVA_TEST_SKIP_SWAP=1 "${COMPOSITOR}" >"${LOG_FILE}" 2>&1 &
 COMPOSITOR_PID=$!
 
 for _ in $(seq 1 300); do
-    if [[ -S "${XDG_RUNTIME_DIR}/${NOVA_WAYLAND_SOCKET}" ]] && grep -q "NOVA nested compositor started" "${LOG_FILE}" && grep -q "NOVA: first frame submitted" "${LOG_FILE}"; then
+    if [[ -S "${XDG_RUNTIME_DIR}/${NOVA_WAYLAND_SOCKET}" ]] && grep -q "NOVA nested compositor started" "${LOG_FILE}" && grep -q "NOVA: first frame rendered" "${LOG_FILE}"; then
         break
     fi
     if ! kill -0 "${COMPOSITOR_PID}" 2>/dev/null; then
