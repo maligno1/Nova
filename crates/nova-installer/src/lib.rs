@@ -165,7 +165,12 @@ fn is_backed_by(
     visited: &mut HashSet<PathBuf>,
     depth: usize,
 ) -> bool {
-    if depth > 16 || !visited.insert(candidate.to_path_buf()) {
+    // A dependency chain beyond the traversal limit is ambiguous. Treat it
+    // as protected rather than risking an unsafe false negative.
+    if depth > 16 {
+        return true;
+    }
+    if !visited.insert(candidate.to_path_buf()) {
         return false;
     }
     if candidate.starts_with(disk) {
@@ -328,6 +333,22 @@ mod tests {
             &swaps,
             &dev_root,
             &sys_class_block
+        ));
+        fs::remove_dir_all(temp).expect("remove temporary directory");
+    }
+
+    #[test]
+    fn conservatively_protects_disk_when_block_dependency_chain_exceeds_limit() {
+        let temp = tempfile_dir();
+        let candidate = temp.join("dm-17");
+        let disk = temp.join("sda");
+        fs::create_dir_all(&candidate).expect("create candidate");
+        fs::create_dir_all(&disk).expect("create disk");
+        assert!(super::is_backed_by(
+            &candidate,
+            &disk,
+            &mut std::collections::HashSet::new(),
+            17
         ));
         fs::remove_dir_all(temp).expect("remove temporary directory");
     }
