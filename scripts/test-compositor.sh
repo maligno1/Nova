@@ -134,21 +134,22 @@ if [[ -z "${WINDOW_ID}" ]]; then
 fi
 xdotool mousemove --window "${WINDOW_ID}" 100 100 click 1
 for _ in $(seq 1 50); do
-    if if ! grep -q "NOVA_TEST_POINTER_BUTTON" "${RUNTIME_DIR}/client.log"; then
-    echo "Wayland client did not receive the injected pointer button." >&2
-    cat "${RUNTIME_DIR}/client.log" >&2
-    cat "${LOG_FILE}" >&2
-    exit 1
-fi; then
+    if grep -q "NOVA_TEST_POINTER_BUTTON" "${RUNTIME_DIR}/client.log"; then
         break
     fi
     if ! kill -0 "${CLIENT_PID}" 2>/dev/null; then
         cat "${RUNTIME_DIR}/client.log" >&2
+        cat "${LOG_FILE}" >&2
         exit 1
     fi
     sleep 0.1
 done
-grep -q "NOVA_TEST_POINTER_BUTTON" "${RUNTIME_DIR}/client.log"
+if ! grep -q "NOVA_TEST_POINTER_BUTTON" "${RUNTIME_DIR}/client.log"; then
+    echo "Wayland client did not receive the injected pointer button." >&2
+    cat "${RUNTIME_DIR}/client.log" >&2
+    cat "${LOG_FILE}" >&2
+    exit 1
+fi
 wait "${CLIENT_PID}"
 CLIENT_PID=""
 grep -q "NOVA: new Wayland toplevel focused" "${LOG_FILE}"
