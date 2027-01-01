@@ -159,7 +159,7 @@ impl InstallPlan {
         if !matches!(sector, 512 | 4096) {
             return Err(PlanError::UnsupportedLogicalSectorSize);
         }
-        if self.target.size_bytes % sector != 0 {
+        if !self.target.size_bytes.is_multiple_of(sector) {
             return Err(PlanError::DiskCapacityNotSectorAligned);
         }
 
