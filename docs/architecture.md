@@ -20,6 +20,7 @@ The initial workspace currently contains:
 - `nova-core` — shared session, GPU, display-mode and output-capability types.
 - `nova-compositor` — explicit bootstrap binary; the Smithay compositor backend is not implemented yet.
 - `nova-session` — separate session launcher that starts the compositor as a child process.
+- `nova-doctor` — read-only AMD GPU, DRM connector and Vulkan diagnostics for hardware bring-up.
 
 Planned crates:
 
