@@ -116,23 +116,31 @@ cc -std=c11 -Wall -Wextra -Werror -I"${RUNTIME_DIR}" \
     -o "${RUNTIME_DIR}/nova-wayland-test-client" \
     $(pkg-config --cflags --libs wayland-client)
 
+# Start clients sequentially so their initial Space offsets are deterministic.
 WAYLAND_DISPLAY="${NOVA_WAYLAND_SOCKET}" timeout 15s \
     "${RUNTIME_DIR}/nova-wayland-test-client" >"${RUNTIME_DIR}/client-one.log" 2>&1 &
 CLIENT_PID=$!
+for _ in $(seq 1 50); do
+    if grep -q "NOVA_TEST_CLIENT_CONFIGURED" "${RUNTIME_DIR}/client-one.log"; then break; fi
+    sleep 0.1
+done
+if ! grep -q "NOVA_TEST_CLIENT_CONFIGURED" "${RUNTIME_DIR}/client-one.log"; then
+    echo "First Wayland test client did not receive xdg configure." >&2
+    cat "${RUNTIME_DIR}/client-one.log" >&2
+    exit 1
+fi
 WAYLAND_DISPLAY="${NOVA_WAYLAND_SOCKET}" timeout 15s \
     "${RUNTIME_DIR}/nova-wayland-test-client" >"${RUNTIME_DIR}/client-two.log" 2>&1 &
 SECOND_CLIENT_PID=$!
-for log in "${RUNTIME_DIR}/client-one.log" "${RUNTIME_DIR}/client-two.log"; do
-    for _ in $(seq 1 50); do
-        if grep -q "NOVA_TEST_CLIENT_CONFIGURED" "${log}"; then break; fi
-        sleep 0.1
-    done
-    if ! grep -q "NOVA_TEST_CLIENT_CONFIGURED" "${log}"; then
-        echo "A Wayland test client did not receive xdg configure." >&2
-        cat "${log}" >&2
-        exit 1
-    fi
+for _ in $(seq 1 50); do
+    if grep -q "NOVA_TEST_CLIENT_CONFIGURED" "${RUNTIME_DIR}/client-two.log"; then break; fi
+    sleep 0.1
 done
+if ! grep -q "NOVA_TEST_CLIENT_CONFIGURED" "${RUNTIME_DIR}/client-two.log"; then
+    echo "Second Wayland test client did not receive xdg configure." >&2
+    cat "${RUNTIME_DIR}/client-two.log" >&2
+    exit 1
+fi
 for _ in $(seq 1 50); do
     focused="$(grep -c "NOVA: new Wayland toplevel focused" "${LOG_FILE}" || true)"
     if [[ "${focused}" -ge 2 ]]; then break; fi
