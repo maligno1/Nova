@@ -114,10 +114,16 @@ grep -q "NOVA_TEST_CLIENT_CONFIGURED" "${RUNTIME_DIR}/client.log"
 grep -q "NOVA: new Wayland toplevel focused" "${LOG_FILE}"
 grep -q "NOVA: Wayland surface committed" "${LOG_FILE}"
 for _ in $(seq 1 50); do
-    if grep -q "NOVA: Wayland client disconnected" "${LOG_FILE}"; then
+    disconnected="$(grep -c "NOVA: Wayland client disconnected" "${LOG_FILE}" || true)"
+    if [[ "${disconnected}" -ge 2 ]] && grep -q "NOVA: Wayland toplevel unmapped" "${LOG_FILE}"; then
         break
     fi
     sleep 0.1
 done
-grep -q "NOVA: Wayland client disconnected" "${LOG_FILE}"
-echo "NOVA nested compositor integration test passed: xdg toplevel configured, shm buffer committed, and client disconnected cleanly."
+disconnected="$(grep -c "NOVA: Wayland client disconnected" "${LOG_FILE}" || true)"
+if [[ "${disconnected}" -lt 2 ]] || ! grep -q "NOVA: Wayland toplevel unmapped" "${LOG_FILE}"; then
+    echo "Wayland client teardown or xdg toplevel unmapping was not observed." >&2
+    cat "${LOG_FILE}" >&2
+    exit 1
+fi
+echo "NOVA nested compositor integration test passed: xdg toplevel configured, shm buffer committed, and toplevel/client teardown observed."
