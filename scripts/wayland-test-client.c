@@ -26,6 +26,7 @@ struct test_client {
     int configured;
     int pointer_pressed;
     int key_pressed;
+    int close_requested;
 };
 
 static void registry_global(void *data, struct wl_registry *registry,
@@ -168,7 +169,9 @@ static void toplevel_configure(void *data, struct xdg_toplevel *toplevel,
     (void)data; (void)toplevel; (void)width; (void)height; (void)states;
 }
 static void toplevel_close(void *data, struct xdg_toplevel *toplevel) {
-    (void)data; (void)toplevel;
+    (void)toplevel;
+    struct test_client *client = data;
+    client->close_requested = 1;
 }
 static const struct xdg_toplevel_listener toplevel_listener = {
     .configure = toplevel_configure, .close = toplevel_close
@@ -275,6 +278,17 @@ int main(void) {
     }
     puts("NOVA_TEST_KEYBOARD_KEY");
     fflush(stdout);
+
+    if (getenv("NOVA_TEST_WAIT_CLOSE") != NULL) {
+        while (!client.close_requested) {
+            if (wl_display_dispatch(client.display) < 0) {
+                fprintf(stderr, "Wayland connection closed before xdg close request arrived\\n");
+                return 11;
+            }
+        }
+        puts("NOVA_TEST_TOPLEVEL_CLOSE");
+        fflush(stdout);
+    }
 
     wl_buffer_destroy(buffer);
     wl_shm_pool_destroy(pool);
