@@ -213,10 +213,10 @@ impl NovaState {
         if let Some(target) = target {
             let windows = self.space.elements().cloned().collect::<Vec<_>>();
             for window in windows {
-                if window.set_activated(window == target) {
-                    if let Some(toplevel) = window.toplevel() {
-                        toplevel.send_configure();
-                    }
+                if window.set_activated(window == target)
+                    && let Some(toplevel) = window.toplevel()
+                {
+                    toplevel.send_configure();
                 }
             }
             self.space.raise_element(&target, true);
@@ -238,11 +238,10 @@ impl NovaState {
             window
                 .toplevel()
                 .is_some_and(|toplevel| toplevel.wl_surface() == &focused)
-        }) {
-            if let Some(toplevel) = window.toplevel() {
-                toplevel.send_close();
-                tracing::info!("NOVA: close request sent to focused toplevel");
-            }
+        }) && let Some(toplevel) = window.toplevel()
+        {
+            toplevel.send_close();
+            tracing::info!("NOVA: close request sent to focused toplevel");
         }
     }
 
