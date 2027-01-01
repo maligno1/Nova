@@ -197,7 +197,6 @@ mod tests {
                 device_path: PathBuf::from("/dev/nvme0n1"),
                 size_bytes: 64 * 1024 * 1024 * 1024,
                 logical_sector_size: 512,
-                logical_sector_size: 512,
             },
             efi_bytes: MIN_EFI_BYTES,
             root_bytes: 32 * 1024 * 1024 * 1024,
