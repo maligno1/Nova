@@ -8,6 +8,10 @@ on:
       - ".github/workflows/iso.yml"
       - "profiles/nova/**"
       - "crates/nova-doctor/**"
+      - "crates/nova-compositor/**"
+      - "crates/nova-session/**"
+      - "crates/nova-core/**"
+      - "scripts/build-iso.sh"
       - "Cargo.toml"
       - "Cargo.lock"
 
@@ -34,8 +38,13 @@ jobs:
               pacman-key --populate archlinux
               pacman -Syu --noconfirm archlinux-keyring archiso rust
               cargo generate-lockfile
-              cargo build --locked --release -p nova-doctor
+              cargo build --locked --release -p nova-doctor -p nova-compositor -p nova-session
               install -Dm755 target/release/nova-doctor profiles/nova/airootfs/usr/local/bin/nova-doctor
+              install -Dm755 target/release/nova-compositor profiles/nova/airootfs/usr/local/bin/nova-compositor
+              install -Dm755 target/release/nova-session profiles/nova/airootfs/usr/local/bin/nova-session
+              test -x profiles/nova/airootfs/usr/local/bin/nova-doctor
+              test -x profiles/nova/airootfs/usr/local/bin/nova-compositor
+              test -x profiles/nova/airootfs/usr/local/bin/nova-session
               mkdir -p /workspace/out
               mkarchiso -v -w /tmp/nova-work -o /workspace/out /workspace/profiles/nova
               sha256sum /workspace/out/*.iso | tee /workspace/out/SHA256SUMS
