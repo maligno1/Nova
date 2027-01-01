@@ -70,6 +70,11 @@ fn enumerate_from(root: &Path) -> io::Result<Vec<BlockDevice>> {
             &sysfs,
             Path::new("/proc/self/mountinfo"),
             Path::new("/sys/dev/block"),
+        ) || device_uses_active_swap(
+            &sysfs,
+            Path::new("/proc/swaps"),
+            Path::new("/dev"),
+            Path::new("/sys/class/block"),
         );
 
         devices.push(BlockDevice {
@@ -116,6 +121,45 @@ fn device_has_mounted_filesystem(sysfs: &Path, mountinfo: &Path, dev_root: &Path
         })
 }
 
+
+fn device_uses_active_swap(
+    disk_sysfs: &Path,
+    swaps: &Path,
+    dev_root: &Path,
+    sys_class_block: &Path,
+) -> bool {
+    let Ok(disk_path) = fs::canonicalize(disk_sysfs) else {
+        return true;
+    };
+    let Ok(contents) = fs::read_to_string(swaps) else {
+        // An unreadable swap table is not safe to interpret as "unused".
+        return true;
+    };
+
+    contents
+        .lines()
+        .skip(1)
+        .filter_map(|line| line.split_whitespace().next())
+        .any(|swap_path| {
+            let Some(relative) = Path::new(swap_path).strip_prefix("/dev").ok() else {
+                // Active swap files are protected by the mounted-filesystem
+                // check; only block-device swap entries are resolved here.
+                return false;
+            };
+            let Ok(device_node) = fs::canonicalize(dev_root.join(relative)) else {
+                return true;
+            };
+            let Some(name) = device_node.file_name() else {
+                return true;
+            };
+            let Ok(swap_sysfs) = fs::canonicalize(sys_class_block.join(name)) else {
+                // A /dev entry that cannot be mapped to sysfs is ambiguous.
+                return true;
+            };
+            is_backed_by(&swap_sysfs, &disk_path, &mut HashSet::new(), 0)
+        })
+}
+
 fn is_backed_by(
     candidate: &Path,
     disk: &Path,
@@ -150,7 +194,9 @@ fn read_trimmed(path: impl AsRef<Path>) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{device_has_mounted_filesystem, enumerate_from, sectors_to_bytes};
+    use super::{
+        device_has_mounted_filesystem, device_uses_active_swap, enumerate_from, sectors_to_bytes,
+    };
     use std::{
         fs,
         path::Path,
@@ -253,6 +299,34 @@ mod tests {
         )
         .expect("write mountinfo");
         assert!(device_has_mounted_filesystem(&disk, &mountinfo, &dev_root));
+        fs::remove_dir_all(temp).expect("remove temporary directory");
+    }
+
+
+    #[test]
+    fn detects_active_swap_partition_as_protecting_its_parent_disk() {
+        let temp = tempfile_dir();
+        let disk = temp.join("devices/sda");
+        let partition = disk.join("sda3");
+        let dev_root = temp.join("dev");
+        let sys_class_block = temp.join("sys/class/block");
+        fs::create_dir_all(&partition).expect("create partition");
+        fs::create_dir_all(dev_root.join("disk/by-id")).expect("create dev links");
+        fs::create_dir_all(&sys_class_block).expect("create sysfs links");
+        fs::write(partition.join("partition"), "3").expect("mark partition");
+        std::os::unix::fs::symlink(&partition, sys_class_block.join("sda3"))
+            .expect("link sysfs partition");
+        std::os::unix::fs::symlink(dev_root.join("sda3"), dev_root.join("disk/by-id/swap"))
+            .expect("link swap alias");
+        fs::write(dev_root.join("sda3"), "test device node")
+            .expect("create fake device node");
+        let swaps = temp.join("swaps");
+        fs::write(
+            &swaps,
+            "Filename Type Size Used Priority\\n/dev/disk/by-id/swap partition 1024 0 -2\\n",
+        )
+        .expect("write swaps");
+        assert!(device_uses_active_swap(&disk, &swaps, &dev_root, &sys_class_block));
         fs::remove_dir_all(temp).expect("remove temporary directory");
     }
 
