@@ -21,6 +21,10 @@ fn main() -> ExitCode {
     };
 
     if args.first().is_some_and(|arg| arg == "--plan") {
+        if args.len() != 2 {
+            eprintln!("Usage: nova-installer --plan /dev/DEVICE");
+            return ExitCode::from(2);
+        }
         return preview_plan(&devices, args.get(1).map(std::path::PathBuf::from));
     }
     if args.first().is_some_and(|arg| arg == "--interactive") && args.len() == 1 {
