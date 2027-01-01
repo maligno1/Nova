@@ -160,7 +160,9 @@ impl DesktopState {
     /// Find an application by its stable identifier.
     #[must_use]
     pub fn application(&self, id: &str) -> Option<&Application> {
-        self.applications.iter().find(|application| application.id == id)
+        self.applications
+            .iter()
+            .find(|application| application.id == id)
     }
 }
 
@@ -172,9 +174,24 @@ mod tests {
         DesktopState::new(
             4,
             vec![
-                Application::new("org.nova.files", "Archivos", "Explorador de archivos", "nova-files"),
-                Application::new("org.nova.terminal", "Terminal", "Consola del sistema", "nova-terminal"),
-                Application::new("org.nova.settings", "Ajustes", "Configuración del sistema", "nova-settings"),
+                Application::new(
+                    "org.nova.files",
+                    "Archivos",
+                    "Explorador de archivos",
+                    "nova-files",
+                ),
+                Application::new(
+                    "org.nova.terminal",
+                    "Terminal",
+                    "Consola del sistema",
+                    "nova-terminal",
+                ),
+                Application::new(
+                    "org.nova.settings",
+                    "Ajustes",
+                    "Configuración del sistema",
+                    "nova-settings",
+                ),
             ],
         )
     }
@@ -227,7 +244,10 @@ mod tests {
             "nova-files",
         ));
         assert_eq!(state.launcher_results().len(), 3);
-        assert_eq!(state.application("org.nova.files").unwrap().name, "NOVA Files");
+        assert_eq!(
+            state.application("org.nova.files").unwrap().name,
+            "NOVA Files"
+        );
     }
 
     #[test]
