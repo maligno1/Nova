@@ -275,6 +275,7 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                 let location = state.pointer.current_location()
                     + PointerMotionEvent::<winit::WinitInput>::delta(&event);
                 let under = state.surface_under(location);
+                tracing::info!(x = location.x, y = location.y, surface_under_pointer = under.is_some(), "NOVA: pointer motion received");
                 let pointer = state.pointer.clone();
                 pointer.motion(
                     &mut state,
@@ -289,6 +290,7 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
             }
             WinitEvent::Input(InputEvent::PointerButton { event }) => {
                 let serial = SERIAL_COUNTER.next_serial();
+                tracing::info!("NOVA: pointer button received");
                 let state_button = wl_pointer::ButtonState::from(event.state());
                 if state_button == wl_pointer::ButtonState::Pressed
                     && let Some(surface) = state.pointer.current_focus()
