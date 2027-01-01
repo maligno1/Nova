@@ -24,6 +24,8 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# Refresh the workspace lockfile after dependency changes before the reproducible build.
+cargo generate-lockfile --manifest-path "${ROOT_DIR}/Cargo.toml"
 cargo build --locked --release --manifest-path "${ROOT_DIR}/Cargo.toml" -p nova-doctor
 install -Dm755 "${ROOT_DIR}/target/release/nova-doctor" "${DOCTOR_BIN}"
 mkdir -p "${WORK_DIR}" "${OUT_DIR}"
