@@ -29,7 +29,7 @@ pub struct InstallPlan {
     pub root_bytes: u64,
 }
 
-/// GPT partition geometry, expressed as half-open 512-byte LBA ranges.
+/// GPT partition geometry, expressed as half-open logical-sector LBA ranges.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PartitionRange {
     /// First LBA included in the partition.
@@ -39,7 +39,7 @@ pub struct PartitionRange {
 }
 
 impl PartitionRange {
-    /// Number of 512-byte sectors in this partition.
+    /// Number of logical sectors in this partition.
     pub fn sectors(self) -> u64 {
         self.end_lba - self.start_lba
     }
@@ -95,8 +95,8 @@ impl std::error::Error for PlanError {}
 impl InstallPlan {
     /// Calculate aligned GPT ranges without opening or changing the device.
     ///
-    /// The first partition begins at the 1 MiB boundary. The final 33 LBAs
-    /// remain reserved for the backup GPT header and partition-entry array.
+    /// The first partition begins at the 1 MiB boundary. GPT backup metadata
+    /// remains reserved according to the logical sector size.
     pub fn gpt_layout(&self) -> Result<GptLayout, PlanError> {
         self.validate()?;
         let sector = u64::from(self.target.logical_sector_size);
@@ -124,7 +124,7 @@ impl InstallPlan {
             start_lba: efi_end,
             end_lba: last_usable_exclusive,
         };
-        if root.size_bytes() < MIN_ROOT_BYTES {
+        if root.size_bytes(self.target.logical_sector_size) < MIN_ROOT_BYTES {
             return Err(PlanError::DiskTooSmallForGpt);
         }
         Ok(GptLayout {
