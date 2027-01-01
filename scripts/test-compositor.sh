@@ -68,7 +68,7 @@ NOVA_TEST_SKIP_SWAP=1 "${COMPOSITOR}" >"${LOG_FILE}" 2>&1 &
 COMPOSITOR_PID=$!
 
 for _ in $(seq 1 300); do
-    if [[ -S "${XDG_RUNTIME_DIR}/${NOVA_WAYLAND_SOCKET}" ]] && grep -q "NOVA nested compositor started" "${LOG_FILE}" && grep -q "NOVA: first frame rendered" "${LOG_FILE}"; then
+    if grep -q "NOVA nested compositor started" "${LOG_FILE}" && grep -q "NOVA: first frame rendered" "${LOG_FILE}"; then
         break
     fi
     if ! kill -0 "${COMPOSITOR_PID}" 2>/dev/null; then
@@ -79,7 +79,7 @@ for _ in $(seq 1 300); do
 done
 
 if [[ ! -S "${XDG_RUNTIME_DIR}/${NOVA_WAYLAND_SOCKET}" ]] || ! grep -q "NOVA nested compositor started" "${LOG_FILE}" || ! grep -q "NOVA: first frame submitted" "${LOG_FILE}"; then
-    echo "Compositor did not finish initialization and create its Wayland socket in time." >&2
+    echo "Compositor did not finish initialization and render its first frame in time." >&2
     exit 1
 fi
 
