@@ -62,6 +62,7 @@ struct NovaState {
     space: Space<Window>,
     managed_windows: Vec<ManagedWindow>,
     active_workspace: usize,
+    workspace_focus: Vec<Option<WlSurface>>,
     window_drag: Option<WindowDrag>,
     window_resize: Option<WindowResize>,
     last_pointer_button: Option<(Serial, u32)>,
@@ -194,6 +195,12 @@ impl XdgShellHandler for NovaState {
         let was_focused = focused_surface
             .as_ref()
             .is_some_and(|focused| focused == surface.wl_surface());
+        let destroyed_surface = surface.wl_surface().clone();
+        for remembered in &mut self.workspace_focus {
+            if remembered.as_ref() == Some(&destroyed_surface) {
+                *remembered = None;
+            }
+        }
         let window = self
             .space
             .elements()
@@ -377,6 +384,14 @@ impl NovaState {
             .cloned();
 
         if let Some(target) = target {
+            if let Some(managed) = self
+                .managed_windows
+                .iter()
+                .find(|managed| managed.window == target)
+                && let Some(remembered) = self.workspace_focus.get_mut(managed.workspace)
+            {
+                *remembered = Some(surface.clone());
+            }
             let windows = self.space.elements().cloned().collect::<Vec<_>>();
             for window in windows {
                 if window.set_activated(window == target)
@@ -428,12 +443,25 @@ impl NovaState {
             self.space.map_element(window, target, false);
         }
 
-        let next_focus = self
-            .managed_windows
-            .iter()
-            .find(|managed| managed.workspace == workspace)
-            .and_then(|managed| managed.window.toplevel())
-            .map(|toplevel| toplevel.wl_surface().clone());
+        let remembered_focus = self
+            .workspace_focus
+            .get(workspace)
+            .and_then(Clone::clone)
+            .filter(|surface| {
+                self.managed_windows.iter().any(|managed| {
+                    managed.workspace == workspace
+                        && managed.window.toplevel().is_some_and(|toplevel| {
+                            toplevel.wl_surface() == surface
+                        })
+                })
+            });
+        let next_focus = remembered_focus.or_else(|| {
+            self.managed_windows
+                .iter()
+                .find(|managed| managed.workspace == workspace)
+                .and_then(|managed| managed.window.toplevel())
+                .map(|toplevel| toplevel.wl_surface().clone())
+        });
         if let Some(surface) = next_focus {
             self.focus_window(surface, SERIAL_COUNTER.next_serial());
         } else {
@@ -554,6 +582,7 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
         space: Space::default(),
         managed_windows: Vec::new(),
         active_workspace: 0,
+        workspace_focus: vec![None; WORKSPACE_COUNT],
         window_drag: None,
         window_resize: None,
         last_pointer_button: None,
