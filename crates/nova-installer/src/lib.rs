@@ -30,7 +30,7 @@ pub struct BlockDevice {
     pub model: Option<String>,
     /// Whether the device reports itself as removable.
     pub removable: bool,
-    /// Whether a mounted filesystem is backed by this device or one of its partitions.
+    /// Whether mounted filesystems or active swap are backed by this device.
     pub mounted: bool,
 }
 
@@ -329,6 +329,20 @@ mod tests {
             &swaps,
             &dev_root,
             &sys_class_block
+        ));
+        fs::remove_dir_all(temp).expect("remove temporary directory");
+    }
+
+    #[test]
+    fn conservatively_protects_disk_when_swaps_is_unreadable() {
+        let temp = tempfile_dir();
+        let disk = temp.join("sda");
+        fs::create_dir_all(&disk).expect("create disk");
+        assert!(device_uses_active_swap(
+            &disk,
+            &temp.join("missing-swaps"),
+            &temp.join("dev"),
+            &temp.join("sys/class/block")
         ));
         fs::remove_dir_all(temp).expect("remove temporary directory");
     }
