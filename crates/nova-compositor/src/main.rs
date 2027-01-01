@@ -23,7 +23,7 @@ use smithay::{
         pointer::{AxisFrame, ButtonEvent, MotionEvent, PointerHandle},
     },
     reexports::wayland_server::{Display, protocol::wl_seat},
-    utils::{Logical, Point, Rectangle, SERIAL_COUNTER, Size, Transform},
+    utils::{Logical, Point, Rectangle, Serial, SERIAL_COUNTER, Size, Transform},
     wayland::{
         buffer::BufferHandler,
         compositor::{
@@ -60,6 +60,7 @@ struct NovaState {
     space: Space<Window>,
     window_drag: Option<WindowDrag>,
     window_resize: Option<WindowResize>,
+    last_pointer_button_serial: Option<Serial>,
 }
 
 struct WindowDrag {
@@ -381,6 +382,7 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
         space: Space::default(),
         window_drag: None,
         window_resize: None,
+        last_pointer_button_serial: None,
     };
 
     let socket_name =
@@ -521,6 +523,11 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                 let serial = SERIAL_COUNTER.next_serial();
                 tracing::debug!("NOVA: pointer button received");
                 let state_button = wl_pointer::ButtonState::from(event.state());
+                if state_button == wl_pointer::ButtonState::Pressed {
+                    state.last_pointer_button_serial = Some(serial);
+                } else if state_button == wl_pointer::ButtonState::Released {
+                    state.last_pointer_button_serial = None;
+                }
                 if state_button == wl_pointer::ButtonState::Released && event.button_code() == 0x110
                 {
                     state.window_drag = None;
