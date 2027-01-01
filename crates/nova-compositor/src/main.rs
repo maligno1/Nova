@@ -216,12 +216,12 @@ impl NovaState {
             pointer_location.y - drag.pointer_origin.y,
         ))
         .to_i32_round();
-        let target = Point::from((
+        let target = Point::<i32, Logical>::from((
             drag.window_origin.x + delta.x,
             drag.window_origin.y + delta.y,
         ));
         self.space.relocate_element(&drag.window, target);
-        tracing::debug!(x = target.x, y = target.y, "NOVA: moved window with Alt+left drag");
+        tracing::info!(x = target.x, y = target.y, "NOVA: moved window with Alt+left drag");
     }
 
     fn focus_window(&mut self, surface: WlSurface, serial: smithay::utils::Serial) {
