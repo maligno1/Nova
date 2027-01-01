@@ -16,12 +16,12 @@ Este seguimiento distingue lo implementado de lo que todavía está en desarroll
 |---|---|---|
 | Base Arch Linux / Archiso | Parcial | Perfil live AMD x86_64, paquetes base y flujo de construcción de ISO en GitHub Actions. |
 | Workspace Rust | Hecho | Crates `nova-core`, `nova-compositor`, `nova-session`, `nova-doctor` y `nova-installer`. |
-| Compositor Wayland | Parcial | Prototipo Smithay/Winit anidado; xdg-shell, SHM, entrada básica, mapeo de ventanas, posiciones escalonadas, apilamiento y foco al hacer clic. |
-| Sesión de escritorio / shell NOVA | Pendiente | Hay un lanzador mínimo; todavía no existe un shell completo con panel, menú, configuración ni gestor de ventanas terminado. |
+| Compositor Wayland | Parcial | Prototipo Smithay/Winit anidado; xdg-shell, SHM, entrada básica, foco exclusivo y activación coherente entre ventanas, apilamiento y atajo Alt+F4 para solicitar el cierre xdg. La nueva prueba de integración está pendiente de CI. |
+| Sesión de escritorio / shell NOVA | Pendiente | Se prioriza terminar primero la gestión de ventanas y después crear panel, menú, configuración y aplicaciones propias. Todavía no existe un shell completo. |
 | Backend gráfico DRM/KMS | Pendiente | No hay sesión de compositor nativa sobre la GPU/VT; el backend actual es anidado sobre Winit. |
 | Diagnóstico AMD | Parcial | Herramienta de diagnóstico de solo lectura para detectar información de AMD, nodos DRM y Vulkan; falta validación exhaustiva en hardware real. |
 | Instalador | Parcial | Inventario de discos de solo lectura; falla de forma conservadora si no puede determinar si una entrada sysfs es una partición; protege discos asociados a sistemas de archivos montados, device-mapper y swap activa. Calcula geometría GPT UEFI 512n/4Kn alineada a 1 MiB y respeta el tamaño raíz solicitado. Capacidades desconocidas no se aceptan. No particiona, formatea ni instala. |
-| ISO AMD x86_64 | Construida por CI | El workflow de Archiso construyó y publicó una ISO AMD x86_64 (artefacto de 1,04 GB, commit `c8ed125`). Se ha añadido una prueba UEFI automatizada con OVMF/QEMU que exige alcanzar el objetivo multiusuario de systemd; está pendiente de su primera ejecución correcta. El arranque en hardware real aún no está validado. Incluir binarios no equivale a ofrecer un escritorio funcional. |
+| ISO AMD x86_64 | En validación | Archiso construye la imagen, pero la prueba UEFI más reciente se detuvo en el asistente interactivo systemd-firstboot. Se ha añadido `systemd.firstboot=0`; falta confirmar el siguiente arranque OVMF/QEMU. No hay una ISO nueva validada ni un arranque en hardware real confirmado. |
 | HDR10 / VRR | Pendiente | Objetivos de diseño, todavía sin implementación ni pruebas funcionales de extremo a extremo. |
 | Pruebas automatizadas | Parcial | CI exige ahora el `Cargo.lock` versionado con `--locked` para las comprobaciones Rust. El workflow ISO comprueba/actualiza el lockfile antes de construir y añade un arranque UEFI con OVMF/QEMU hasta el objetivo multiusuario. La prueba UEFI todavía debe superar su primera ejecución; la suite debe seguir ampliándose. |
 
@@ -43,7 +43,7 @@ Este seguimiento distingue lo implementado de lo que todavía está en desarroll
 
 ### Estado de CI
 
-Última construcción ISO completada: commit `c8ed125140aa8230dc053ff1ae1754fdc6c9c379`, [workflow Rust](https://github.com/maligno1/Nova/actions/runs/53158921111) y [workflow ISO](https://github.com/maligno1/Nova/actions/runs/53158921140), ambos correctos. El artefacto publicado tiene SHA-256 `820806b3386b4c45029f15f83dfbf48facf3c3e901e24ef9af9f00d04875c998`. Después se versionó el `Cargo.lock` completo (`f4fc725`). En el commit actual se exige el lockfile en CI y se ha añadido una prueba de arranque UEFI con OVMF/QEMU; su resultado está pendiente. La compilación y publicación no sustituyen la validación del arranque en hardware AMD real ni prueban un escritorio completo. Consulta [GitHub Actions](https://github.com/maligno1/Nova/actions) para el estado actual.
+La CI Rust pasó para el commit `d4646517`, pero los cambios posteriores de gestión de ventanas aún deben pasar sus propias comprobaciones. El workflow ISO de ese commit construyó la imagen, pero la prueba UEFI falló al detenerse en el asistente interactivo de `systemd-firstboot`; se ha añadido `systemd.firstboot=0` y el resultado de la nueva ejecución está pendiente. El artefacto anterior `c8ed125` no incluye estas correcciones y no debe considerarse la ISO actual. La compilación no sustituye la validación en hardware AMD real ni demuestra un escritorio completo. Consulta [GitHub Actions](https://github.com/maligno1/Nova/actions) para el estado actual.
 
 ## Principios
 
