@@ -72,7 +72,9 @@ struct NovaClientState {
 
 impl ClientData for NovaClientState {
     fn initialized(&self, _client_id: ClientId) {}
-    fn disconnected(&self, _client_id: ClientId, _reason: DisconnectReason) {}
+    fn disconnected(&self, _client_id: ClientId, _reason: DisconnectReason) {
+        tracing::info!("NOVA: Wayland client disconnected");
+    }
 }
 
 impl BufferHandler for NovaState {
@@ -248,6 +250,7 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
     let (mut backend, mut winit) = winit::init::<GlesRenderer>()?;
     let keyboard = state.seat.add_keyboard(XkbConfig::default(), 200, 200)?;
     let start_time = Instant::now();
+    let mut first_frame_submitted = false;
 
     tracing::info!(socket = %socket_name, "NOVA nested compositor started");
     tracing::info!(
@@ -356,6 +359,10 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
         }
 
         backend.submit(Some(&[damage]))?;
+        if !first_frame_submitted {
+            tracing::info!("NOVA: first frame submitted");
+            first_frame_submitted = true;
+        }
     }
 
     tracing::info!("NOVA nested compositor stopped");
