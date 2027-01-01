@@ -47,10 +47,7 @@ fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::compositor_command;
-    use std::{
-        collections::HashMap,
-        ffi::OsStr,
-    };
+    use std::{collections::HashMap, ffi::OsStr};
 
     #[test]
     fn exports_wayland_desktop_session_metadata_without_overriding_host_display() {
