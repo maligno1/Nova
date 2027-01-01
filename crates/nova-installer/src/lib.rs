@@ -3,7 +3,10 @@
 //! This module deliberately does not open block devices for writing and does
 //! not execute partitioning, formatting, or mount commands.
 
-use std::{fs, io, path::{Path, PathBuf}};
+use std::{
+    fs, io,
+    path::{Path, PathBuf},
+};
 
 /// A physical or virtual block device discovered through Linux sysfs.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -34,6 +37,8 @@ fn enumerate_from(root: &Path) -> io::Result<Vec<BlockDevice>> {
         let entry = entry?;
         let name = entry.file_name().to_string_lossy().into_owned();
         let sysfs = entry.path();
+
+        // Partitions have a "partition" attribute; only list whole devices.
         if sysfs.join("partition").exists() {
             continue;
         }
@@ -41,10 +46,9 @@ fn enumerate_from(root: &Path) -> io::Result<Vec<BlockDevice>> {
         let sectors = read_trimmed(sysfs.join("size"))
             .and_then(|value| value.parse::<u64>().ok())
             .unwrap_or(0);
-        let removable = read_trimmed(sysfs.join("removable"))
-            .is_some_and(|value| value == "1");
-        let model = read_trimmed(sysfs.join("device/model"))
-            .filter(|value| !value.is_empty());
+        let removable =
+            read_trimmed(sysfs.join("removable")).is_some_and(|value| value == "1");
+        let model = read_trimmed(sysfs.join("device/model")).filter(|value| !value.is_empty());
 
         devices.push(BlockDevice {
             device_path: PathBuf::from("/dev").join(&name),
@@ -54,18 +58,25 @@ fn enumerate_from(root: &Path) -> io::Result<Vec<BlockDevice>> {
             removable,
         });
     }
+
     devices.sort_by(|left, right| left.name.cmp(&right.name));
     Ok(devices)
 }
 
 fn read_trimmed(path: impl AsRef<Path>) -> Option<String> {
-    fs::read_to_string(path).ok().map(|value| value.trim().to_owned())
+    fs::read_to_string(path)
+        .ok()
+        .map(|value| value.trim().to_owned())
 }
 
 #[cfg(test)]
 mod tests {
     use super::enumerate_from;
-    use std::{fs, path::Path, sync::atomic::{AtomicUsize, Ordering}};
+    use std::{
+        fs,
+        path::Path,
+        sync::atomic::{AtomicUsize, Ordering},
+    };
 
     static TEMP_COUNTER: AtomicUsize = AtomicUsize::new(0);
 
@@ -88,7 +99,7 @@ mod tests {
         fs::create_dir_all(&partition).expect("create partition");
         fs::write(disk.join("size"), "2097152").expect("write size");
         fs::write(disk.join("removable"), "0").expect("write removable");
-        fs::write(disk.join("device/model"), "NOVA Test Disk\n").expect("write model");
+        fs::write(disk.join("device/model"), "NOVA Test Disk\\n").expect("write model");
         fs::write(partition.join("partition"), "1").expect("mark partition");
         fs::write(partition.join("size"), "1024").expect("write partition size");
 
