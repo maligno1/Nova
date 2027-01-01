@@ -9,6 +9,7 @@ BIN_DIR="${PROFILE_DIR}/airootfs/usr/local/bin"
 DOCTOR_BIN="${BIN_DIR}/nova-doctor"
 COMPOSITOR_BIN="${BIN_DIR}/nova-compositor"
 SESSION_BIN="${BIN_DIR}/nova-session"
+INSTALLER_BIN="${BIN_DIR}/nova-installer"
 
 if [[ "${EUID}" -ne 0 ]]; then
     echo "Run this script as root (for example: sudo bash $0)." >&2
@@ -23,18 +24,19 @@ if ! command -v cargo >/dev/null 2>&1; then
     exit 1
 fi
 cleanup() {
-    rm -f "${DOCTOR_BIN}" "${COMPOSITOR_BIN}" "${SESSION_BIN}"
+    rm -f "${DOCTOR_BIN}" "${COMPOSITOR_BIN}" "${SESSION_BIN}" "${INSTALLER_BIN}"
 }
 trap cleanup EXIT
 
 # Refresh the workspace lockfile after dependency changes before the reproducible build.
 cargo generate-lockfile --manifest-path "${ROOT_DIR}/Cargo.toml"
 cargo build --locked --release --manifest-path "${ROOT_DIR}/Cargo.toml" \
-    -p nova-doctor -p nova-compositor -p nova-session
+    -p nova-doctor -p nova-compositor -p nova-session -p nova-installer
 install -Dm755 "${ROOT_DIR}/target/release/nova-doctor" "${DOCTOR_BIN}"
 install -Dm755 "${ROOT_DIR}/target/release/nova-compositor" "${COMPOSITOR_BIN}"
 install -Dm755 "${ROOT_DIR}/target/release/nova-session" "${SESSION_BIN}"
-for binary in "${DOCTOR_BIN}" "${COMPOSITOR_BIN}" "${SESSION_BIN}"; do
+install -Dm755 "${ROOT_DIR}/target/release/nova-installer" "${INSTALLER_BIN}"
+for binary in "${DOCTOR_BIN}" "${COMPOSITOR_BIN}" "${SESSION_BIN}" "${INSTALLER_BIN}"; do
     test -x "${binary}" || { echo "Missing NOVA binary in ISO profile: ${binary}" >&2; exit 1; }
 done
 mkdir -p "${WORK_DIR}" "${OUT_DIR}"
