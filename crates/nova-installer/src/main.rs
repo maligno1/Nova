@@ -59,8 +59,13 @@ fn print_inventory(devices: &[BlockDevice]) {
         } else {
             format!("{} B", device.logical_sector_size)
         };
+        let mount_status = if device.mounted {
+            "MOUNTED — PROTECTED"
+        } else {
+            "not mounted"
+        };
         println!(
-            "{}  {gib}.{tenths} GiB  {}  {}  {}  logical sector: {sector}",
+            "{}  {gib}.{tenths} GiB  {}  {}  {}  logical sector: {sector}  {mount_status}",
             device.device_path.display(),
             model,
             removable,
@@ -133,6 +138,13 @@ fn preview_plan(devices: &[BlockDevice], requested: Option<std::path::PathBuf>) 
         );
         return ExitCode::FAILURE;
     };
+    if device.mounted {
+        eprintln!(
+            "Refusing to plan installation: {} backs a mounted filesystem and is protected.",
+            device.device_path.display()
+        );
+        return ExitCode::FAILURE;
+    }
     let Some(root_bytes) = device.size_bytes.checked_sub(MIN_EFI_BYTES) else {
         eprintln!("Selected disk is too small for the minimum EFI partition.");
         return ExitCode::FAILURE;
