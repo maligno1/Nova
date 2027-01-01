@@ -99,7 +99,7 @@ mod tests {
         fs::create_dir_all(&partition).expect("create partition");
         fs::write(disk.join("size"), "2097152").expect("write size");
         fs::write(disk.join("removable"), "0").expect("write removable");
-        fs::write(disk.join("device/model"), "NOVA Test Disk\\n").expect("write model");
+        fs::write(disk.join("device/model"), "NOVA Test Disk\n").expect("write model");
         fs::write(partition.join("partition"), "1").expect("mark partition");
         fs::write(partition.join("size"), "1024").expect("write partition size");
 
