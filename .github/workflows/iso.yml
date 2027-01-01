@@ -53,6 +53,57 @@ jobs:
               pacman -Syu --noconfirm archlinux-keyring archiso rust libxkbcommon
               NOVA_WORK_DIR=/workspace/work NOVA_OUT_DIR=/workspace/out bash scripts/build-iso.sh
             '
+      - name: Install UEFI virtual-machine test tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qemu-system-x86 ovmf
+      - name: Boot ISO with OVMF and verify live multi-user target
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          mapfile -t images < <(find out -maxdepth 1 -type f -name '*.iso' -print)
+          if [[ "${#images[@]}" -ne 1 ]]; then
+            echo "Expected exactly one ISO in out/, found ${#images[@]}" >&2
+            exit 1
+          fi
+          code="$(find /usr/share/OVMF /usr/share/edk2 -type f \\( -iname 'OVMF_CODE_4M.fd' -o -iname 'OVMF_CODE.fd' \\) -print -quit 2>/dev/null || true)"
+          vars_template="$(find /usr/share/OVMF /usr/share/edk2 -type f \\( -iname 'OVMF_VARS_4M.fd' -o -iname 'OVMF_VARS.fd' \\) -print -quit 2>/dev/null || true)"
+          if [[ -z "${code}" || -z "${vars_template}" ]]; then
+            echo "OVMF firmware files were not found after installing ovmf." >&2
+            exit 1
+          fi
+          cp "${vars_template}" /tmp/nova-ovmf-vars.fd
+          log=/tmp/nova-uefi-serial.log
+          qemu-system-x86_64 \
+            -machine q35,accel=tcg \
+            -cpu max -m 4096 -smp 2 \
+            -drive if=pflash,format=raw,readonly=on,file="${code}" \
+            -drive if=pflash,format=raw,file=/tmp/nova-ovmf-vars.fd \
+            -drive file="${images[0]}",media=cdrom,readonly=on \
+            -boot order=d -display none -serial "file:${log}" \
+            -monitor none -no-reboot &
+          qemu_pid=$!
+          cleanup() {
+            kill "${qemu_pid}" 2>/dev/null || true
+            wait "${qemu_pid}" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+          for _ in $(seq 1 120); do
+            if grep -Eqi 'Reached target Multi-User System|Reached target Graphical Interface|Welcome to NOVA' "${log}" 2>/dev/null; then
+              echo "NOVA live environment reached its systemd multi-user target under UEFI."
+              tail -n 80 "${log}"
+              exit 0
+            fi
+            if ! kill -0 "${qemu_pid}" 2>/dev/null; then
+              echo "QEMU exited before the live target was reached." >&2
+              cat "${log}" >&2 || true
+              exit 1
+            fi
+            sleep 1
+          done
+          echo "Timed out waiting for the NOVA live multi-user target." >&2
+          cat "${log}" >&2 || true
+          exit 1
       - uses: actions/upload-artifact@v4
         with:
           name: nova-0.1-preview-amd-x86_64
