@@ -1,0 +1,36 @@
+name: Build NOVA ISO
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'profiles/nova/**'
+      - 'scripts/build-iso.sh'
+      - '.github/workflows/iso.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-iso:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build with Arch Linux and archiso
+        run: |
+          docker run --rm --privileged \
+            -v "${GITHUB_WORKSPACE}:/workspace" \
+            -w /workspace \
+            archlinux:latest \
+            bash -euxo pipefail -c '
+              pacman -Syu --noconfirm archlinux-keyring archiso
+              mkdir -p /workspace/out
+              mkarchiso -v -w /tmp/nova-work -o /workspace/out /workspace/profiles/nova
+            '
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nova-iso-engineering-build
+          path: out/*.iso
+          if-no-files-found: error
+          retention-days: 7
