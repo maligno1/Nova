@@ -5,11 +5,9 @@ ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 PROFILE_DIR="${ROOT_DIR}/profiles/nova"
 WORK_DIR="${NOVA_WORK_DIR:-${ROOT_DIR}/work}"
 OUT_DIR="${NOVA_OUT_DIR:-${ROOT_DIR}/out}"
-BIN_DIR="${PROFILE_DIR}/airootfs/usr/local/bin"
-DOCTOR_BIN="${BIN_DIR}/nova-doctor"
-COMPOSITOR_BIN="${BIN_DIR}/nova-compositor"
-SESSION_BIN="${BIN_DIR}/nova-session"
-INSTALLER_BIN="${BIN_DIR}/nova-installer"
+STAGE_DIR="$(mktemp -d "${TMPDIR:-/tmp}/nova-iso-profile.XXXXXX")"
+STAGED_PROFILE_DIR="${STAGE_DIR}/profile"
+BIN_DIR="${STAGED_PROFILE_DIR}/airootfs/usr/local/bin"
 
 if [[ "${EUID}" -ne 0 ]]; then
     echo "Run this script as root (for example: sudo bash $0)." >&2
@@ -24,22 +22,28 @@ if ! command -v cargo >/dev/null 2>&1; then
     exit 1
 fi
 cleanup() {
-    rm -f "${DOCTOR_BIN}" "${COMPOSITOR_BIN}" "${SESSION_BIN}" "${INSTALLER_BIN}"
+    rm -rf -- "${STAGE_DIR}"
 }
 trap cleanup EXIT
 
-# Refresh the workspace lockfile after dependency changes before the reproducible build.
-cargo generate-lockfile --manifest-path "${ROOT_DIR}/Cargo.toml"
+# Build strictly from the committed lockfile; never resolve fresh dependencies here.
 cargo build --locked --release --manifest-path "${ROOT_DIR}/Cargo.toml" \
     -p nova-doctor -p nova-compositor -p nova-session -p nova-installer
-install -Dm755 "${ROOT_DIR}/target/release/nova-doctor" "${DOCTOR_BIN}"
-install -Dm755 "${ROOT_DIR}/target/release/nova-compositor" "${COMPOSITOR_BIN}"
-install -Dm755 "${ROOT_DIR}/target/release/nova-session" "${SESSION_BIN}"
-install -Dm755 "${ROOT_DIR}/target/release/nova-installer" "${INSTALLER_BIN}"
-for binary in "${DOCTOR_BIN}" "${COMPOSITOR_BIN}" "${SESSION_BIN}" "${INSTALLER_BIN}"; do
-    test -x "${binary}" || { echo "Missing NOVA binary in ISO profile: ${binary}" >&2; exit 1; }
+
+# Stage a private copy so generated binaries never overwrite or delete source files.
+cp -a -- "${PROFILE_DIR}" "${STAGED_PROFILE_DIR}"
+install -Dm755 "${ROOT_DIR}/target/release/nova-doctor" "${BIN_DIR}/nova-doctor"
+install -Dm755 "${ROOT_DIR}/target/release/nova-compositor" "${BIN_DIR}/nova-compositor"
+install -Dm755 "${ROOT_DIR}/target/release/nova-session" "${BIN_DIR}/nova-session"
+install -Dm755 "${ROOT_DIR}/target/release/nova-installer" "${BIN_DIR}/nova-installer"
+for binary in nova-doctor nova-compositor nova-session nova-installer; do
+    test -x "${BIN_DIR}/${binary}" || {
+        echo "Missing NOVA binary in staged ISO profile: ${BIN_DIR}/${binary}" >&2
+        exit 1
+    }
 done
+
 mkdir -p "${WORK_DIR}" "${OUT_DIR}"
-mkarchiso -v -w "${WORK_DIR}" -o "${OUT_DIR}" "${PROFILE_DIR}"
+mkarchiso -v -w "${WORK_DIR}" -o "${OUT_DIR}" "${STAGED_PROFILE_DIR}"
 sha256sum "${OUT_DIR}"/*.iso | tee "${OUT_DIR}/SHA256SUMS"
 echo "NOVA engineering ISO build completed. Inspect ${OUT_DIR} before distributing it."
