@@ -58,9 +58,17 @@ struct NovaState {
     seat: Seat<Self>,
     pointer: PointerHandle<Self>,
     space: Space<Window>,
+    managed_windows: Vec<ManagedWindow>,
+    active_workspace: usize,
     window_drag: Option<WindowDrag>,
     window_resize: Option<WindowResize>,
     last_pointer_button: Option<(Serial, u32)>,
+}
+
+struct ManagedWindow {
+    window: Window,
+    workspace: usize,
+    location: Point<i32, Logical>,
 }
 
 struct WindowDrag {
@@ -102,7 +110,13 @@ impl XdgShellHandler for NovaState {
     fn new_toplevel(&mut self, surface: ToplevelSurface) {
         let window = Window::new_wayland_window(surface.clone());
         let offset = i32::try_from(self.space.elements().count()).unwrap_or(0) * 48;
-        self.space.map_element(window, (offset, offset), true);
+        let location = Point::<i32, Logical>::from((offset, offset));
+        self.space.map_element(window.clone(), location, true);
+        self.managed_windows.push(ManagedWindow {
+            window,
+            workspace: self.active_workspace,
+            location,
+        });
         surface.with_pending_state(|state| {
             state.states.set(xdg_toplevel::State::Activated);
         });
@@ -183,6 +197,7 @@ impl XdgShellHandler for NovaState {
 
         if let Some(window) = window {
             self.space.unmap_elem(&window);
+            self.managed_windows.retain(|managed| managed.window != window);
             tracing::info!("NOVA: Wayland toplevel unmapped");
         }
     }
@@ -284,8 +299,9 @@ impl NovaState {
             .surface
             .with_pending_state(|state| state.size = Some(size));
         resize.surface.send_configure();
-        self.space
-            .map_element(resize.window.clone(), location, false);
+        let window = resize.window.clone();
+        self.space.map_element(window.clone(), location, false);
+        self.update_managed_window_location(&window, location);
     }
 
     fn update_window_drag(&mut self, pointer_location: Point<f64, Logical>) {
@@ -303,6 +319,7 @@ impl NovaState {
             drag.window_origin.y + delta.y,
         ));
         self.space.map_element(drag.window.clone(), target, false);
+        self.update_managed_window_location(&drag.window, target);
         tracing::info!(
             x = target.x,
             y = target.y,
@@ -338,8 +355,66 @@ impl NovaState {
         }
     }
 
+    fn update_managed_window_location(
+        &mut self,
+        window: &Window,
+        location: Point<i32, Logical>,
+    ) {
+        if let Some(managed) = self
+            .managed_windows
+            .iter_mut()
+            .find(|managed| managed.window == *window)
+        {
+            managed.location = location;
+        }
+    }
+
+    fn switch_workspace(&mut self, workspace: usize) {
+        if workspace >= 4 || workspace == self.active_workspace {
+            return;
+        }
+        self.active_workspace = workspace;
+        let placements = self
+            .managed_windows
+            .iter()
+            .map(|managed| {
+                (
+                    managed.window.clone(),
+                    managed.workspace == workspace,
+                    managed.location,
+                )
+            })
+            .collect::<Vec<_>>();
+        for (window, visible, location) in placements {
+            let target = if visible {
+                location
+            } else {
+                Point::<i32, Logical>::from((-100_000, -100_000))
+            };
+            self.space.map_element(window, target, false);
+        }
+
+        let next_focus = self
+            .managed_windows
+            .iter()
+            .find(|managed| managed.workspace == workspace)
+            .and_then(|managed| managed.window.toplevel())
+            .map(|toplevel| toplevel.wl_surface().clone());
+        if let Some(surface) = next_focus {
+            self.focus_window(surface, SERIAL_COUNTER.next_serial());
+        } else if let Some(keyboard) = self.seat.get_keyboard() {
+            keyboard.set_focus(self, None, SERIAL_COUNTER.next_serial());
+        }
+        tracing::info!(workspace, "NOVA: switched virtual workspace");
+    }
+
     fn focus_next_window(&mut self) {
-        let windows = self.space.elements().cloned().collect::<Vec<_>>();
+        let windows = self
+            .managed_windows
+            .iter()
+            .filter(|managed| managed.workspace == self.active_workspace)
+            .map(|managed| managed.window.clone())
+            .collect::<Vec<_>>();
         if windows.is_empty() {
             return;
         }
@@ -431,6 +506,8 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
         seat,
         pointer,
         space: Space::default(),
+        managed_windows: Vec::new(),
+        active_workspace: 0,
         window_drag: None,
         window_resize: None,
         last_pointer_button: None,
@@ -468,13 +545,19 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
 
                 // Smithay's Winit backend converts evdev KEY_F4 (62) to XKB keycode 70
                 // by adding the standard 8 offset. Keep this shortcut compositor-owned.
-                if key_state == smithay::backend::input::KeyState::Pressed
-                    && keyboard.modifier_state().alt
-                {
-                    match u32::from(key_code) {
-                        70 => state.close_focused_window(),
-                        23 => state.focus_next_window(),
-                        _ => {}
+                if key_state == smithay::backend::input::KeyState::Pressed {
+                    let modifiers = keyboard.modifier_state();
+                    let code = u32::from(key_code);
+                    if modifiers.ctrl && modifiers.alt {
+                        if let Some(workspace) = workspace_from_keycode(code) {
+                            state.switch_workspace(workspace);
+                        }
+                    } else if modifiers.alt {
+                        match code {
+                            70 => state.close_focused_window(),
+                            23 => state.focus_next_window(),
+                            _ => {}
+                        }
                     }
                 }
             }
@@ -687,6 +770,13 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+fn workspace_from_keycode(key_code: u32) -> Option<usize> {
+    match key_code {
+        67..=70 => Some((key_code - 67) as usize),
+        _ => None,
+    }
+}
+
 fn next_window_index(current_index: Option<usize>, window_count: usize) -> Option<usize> {
     if window_count == 0 {
         return None;
@@ -786,7 +876,19 @@ delegate_data_device!(NovaState);
 
 #[cfg(test)]
 mod tests {
-    use super::{Logical, Point, Size, axis_v120, resized_window_geometry, xdg_toplevel};
+    use super::{
+        Logical, Point, Size, axis_v120, resized_window_geometry, workspace_from_keycode,
+        xdg_toplevel,
+    };
+
+    #[test]
+    fn ctrl_alt_function_keys_select_four_workspaces() {
+        assert_eq!(workspace_from_keycode(67), Some(0));
+        assert_eq!(workspace_from_keycode(68), Some(1));
+        assert_eq!(workspace_from_keycode(69), Some(2));
+        assert_eq!(workspace_from_keycode(70), Some(3));
+        assert_eq!(workspace_from_keycode(71), None);
+    }
 
     #[test]
     fn alt_tab_starts_at_first_window_without_current_focus() {
