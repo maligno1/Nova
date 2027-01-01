@@ -59,12 +59,22 @@ struct NovaState {
     pointer: PointerHandle<Self>,
     space: Space<Window>,
     window_drag: Option<WindowDrag>,
+    window_resize: Option<WindowResize>,
 }
 
 struct WindowDrag {
     window: Window,
     pointer_origin: Point<f64, Logical>,
     window_origin: Point<i32, Logical>,
+}
+
+struct WindowResize {
+    surface: ToplevelSurface,
+    window: Window,
+    pointer_origin: Point<f64, Logical>,
+    window_origin: Point<i32, Logical>,
+    initial_size: Size<i32, Logical>,
+    edges: xdg_toplevel::ResizeEdge,
 }
 
 #[derive(Default)]
@@ -117,6 +127,35 @@ impl XdgShellHandler for NovaState {
         _positioner: PositionerState,
         _token: u32,
     ) {
+    }
+
+    fn resize_request(
+        &mut self,
+        surface: ToplevelSurface,
+        _seat: wl_seat::WlSeat,
+        _serial: smithay::utils::Serial,
+        edges: xdg_toplevel::ResizeEdge,
+    ) {
+        let Some(window) = self.space.elements().find(|window| {
+            window.toplevel().is_some_and(|toplevel| toplevel.wl_surface() == surface.wl_surface())
+        }).cloned() else {
+            tracing::warn!("NOVA: ignored resize request for an unmapped toplevel");
+            return;
+        };
+        let Some(window_origin) = self.space.element_location(&window) else {
+            return;
+        };
+        let geometry = window.geometry();
+        self.window_drag = None;
+        self.window_resize = Some(WindowResize {
+            surface,
+            window,
+            pointer_origin: self.pointer.current_location(),
+            window_origin,
+            initial_size: geometry.size,
+            edges,
+        });
+        tracing::info!("NOVA: started interactive xdg toplevel resize");
     }
 
     fn toplevel_destroyed(&mut self, surface: ToplevelSurface) {
@@ -206,6 +245,56 @@ impl SeatHandler for NovaState {
 }
 
 impl NovaState {
+    fn update_window_resize(&mut self, pointer_location: Point<f64, Logical>) {
+        let Some(resize) = self.window_resize.as_ref() else {
+            return;
+        };
+        let delta = Point::<f64, Logical>::from((
+            pointer_location.x - resize.pointer_origin.x,
+            pointer_location.y - resize.pointer_origin.y,
+        )).to_i32_round::<i32>();
+        let horizontal = match resize.edges {
+            xdg_toplevel::ResizeEdge::Left
+            | xdg_toplevel::ResizeEdge::TopLeft
+            | xdg_toplevel::ResizeEdge::BottomLeft => -delta.x,
+            xdg_toplevel::ResizeEdge::Right
+            | xdg_toplevel::ResizeEdge::TopRight
+            | xdg_toplevel::ResizeEdge::BottomRight => delta.x,
+            _ => 0,
+        };
+        let vertical = match resize.edges {
+            xdg_toplevel::ResizeEdge::Top
+            | xdg_toplevel::ResizeEdge::TopLeft
+            | xdg_toplevel::ResizeEdge::TopRight => -delta.y,
+            xdg_toplevel::ResizeEdge::Bottom
+            | xdg_toplevel::ResizeEdge::BottomLeft
+            | xdg_toplevel::ResizeEdge::BottomRight => delta.y,
+            _ => 0,
+        };
+        let size = Size::<i32, Logical>::from((
+            (resize.initial_size.w + horizontal).max(1),
+            (resize.initial_size.h + vertical).max(1),
+        ));
+        let mut location = resize.window_origin;
+        if matches!(resize.edges,
+            xdg_toplevel::ResizeEdge::Left
+                | xdg_toplevel::ResizeEdge::TopLeft
+                | xdg_toplevel::ResizeEdge::BottomLeft
+        ) {
+            location.x += resize.initial_size.w - size.w;
+        }
+        if matches!(resize.edges,
+            xdg_toplevel::ResizeEdge::Top
+                | xdg_toplevel::ResizeEdge::TopLeft
+                | xdg_toplevel::ResizeEdge::TopRight
+        ) {
+            location.y += resize.initial_size.h - size.h;
+        }
+        resize.surface.with_pending_state(|state| state.size = Some(size));
+        resize.surface.send_configure();
+        self.space.map_element(resize.window.clone(), location, false);
+    }
+
     fn update_window_drag(&mut self, pointer_location: Point<f64, Logical>) {
         let Some(drag) = self.window_drag.as_ref() else {
             return;
@@ -322,6 +411,7 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
         pointer,
         space: Space::default(),
         window_drag: None,
+        window_resize: None,
     };
 
     let socket_name =
@@ -366,6 +456,7 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
             WinitEvent::Input(InputEvent::PointerMotion { event }) => {
                 let location = state.pointer.current_location()
                     + PointerMotionEvent::<winit::WinitInput>::delta(&event);
+                state.update_window_resize(location);
                 state.update_window_drag(location);
                 let under = state.surface_under(location);
                 tracing::debug!(
@@ -398,6 +489,7 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                     &event,
                     logical_size,
                 );
+                state.update_window_resize(location);
                 state.update_window_drag(location);
                 let under = state.surface_under(location);
                 tracing::debug!(
@@ -463,6 +555,7 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                 if state_button == wl_pointer::ButtonState::Released && event.button_code() == 0x110
                 {
                     state.window_drag = None;
+                    state.window_resize = None;
                 }
                 if state_button == wl_pointer::ButtonState::Pressed
                     && let Some(surface) = state.pointer.current_focus()
