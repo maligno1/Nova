@@ -12,12 +12,7 @@ use smithay::{
             AbsolutePositionEvent, Event, InputEvent, KeyboardKeyEvent, PointerButtonEvent,
             PointerMotionEvent,
         },
-        renderer::{
-            Color32F, Frame, Renderer,
-
-            gles::GlesRenderer,
-            utils::draw_render_elements,
-        },
+        renderer::{Color32F, Frame, Renderer, gles::GlesRenderer, utils::draw_render_elements},
         winit::{self, WinitEvent},
     },
     delegate_compositor, delegate_data_device, delegate_seat, delegate_shm, delegate_xdg_shell,
@@ -372,11 +367,9 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
         {
             let (renderer, mut framebuffer) = backend.bind()?;
             let scale = backend.scale_factor();
-            let logical_size = Size::<f64, Logical>::new(
-                f64::from(size.w) / scale,
-                f64::from(size.h) / scale,
-            )
-            .to_i32_round();
+            let logical_size =
+                Size::<f64, Logical>::new(f64::from(size.w) / scale, f64::from(size.h) / scale)
+                    .to_i32_round();
             let region = Rectangle::from_size(logical_size);
             let elements = state
                 .space
