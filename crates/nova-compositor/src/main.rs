@@ -174,7 +174,11 @@ impl XdgShellHandler for NovaState {
         let window = self
             .space
             .elements()
-            .find(|window| window.toplevel().unwrap().wl_surface() == surface.wl_surface())
+            .find(|window| {
+                window
+                    .toplevel()
+                    .is_some_and(|toplevel| toplevel.wl_surface() == surface.wl_surface())
+            })
             .cloned();
 
         if let Some(window) = window {
@@ -223,7 +227,11 @@ impl CompositorHandler for NovaState {
             if let Some(window) = self
                 .space
                 .elements()
-                .find(|window| window.toplevel().unwrap().wl_surface() == &root)
+                .find(|window| {
+                    window
+                        .toplevel()
+                        .is_some_and(|toplevel| toplevel.wl_surface() == &root)
+                })
                 .cloned()
             {
                 window.on_commit();
