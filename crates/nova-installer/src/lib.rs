@@ -121,7 +121,6 @@ fn device_has_mounted_filesystem(sysfs: &Path, mountinfo: &Path, dev_root: &Path
         })
 }
 
-
 fn device_uses_active_swap(
     disk_sysfs: &Path,
     swaps: &Path,
@@ -272,7 +271,7 @@ mod tests {
         let mountinfo = temp.join("mountinfo");
         fs::write(
             &mountinfo,
-            "36 25 252:0 / /mnt/data rw - ext4 /dev/vda rw\\n",
+            "36 25 252:0 / /mnt/data rw - ext4 /dev/vda rw\n",
         )
         .expect("write mountinfo");
         assert!(device_has_mounted_filesystem(&disk, &mountinfo, &dev_root));
@@ -296,13 +295,12 @@ mod tests {
         let mountinfo = temp.join("mountinfo");
         fs::write(
             &mountinfo,
-            "36 25 253:0 / / rw - ext4 /dev/mapper/root rw\\n",
+            "36 25 253:0 / / rw - ext4 /dev/mapper/root rw\n",
         )
         .expect("write mountinfo");
         assert!(device_has_mounted_filesystem(&disk, &mountinfo, &dev_root));
         fs::remove_dir_all(temp).expect("remove temporary directory");
     }
-
 
     #[test]
     fn detects_active_swap_partition_as_protecting_its_parent_disk() {
@@ -319,15 +317,19 @@ mod tests {
             .expect("link sysfs partition");
         std::os::unix::fs::symlink(dev_root.join("sda3"), dev_root.join("disk/by-id/swap"))
             .expect("link swap alias");
-        fs::write(dev_root.join("sda3"), "test device node")
-            .expect("create fake device node");
+        fs::write(dev_root.join("sda3"), "test device node").expect("create fake device node");
         let swaps = temp.join("swaps");
         fs::write(
             &swaps,
-            "Filename Type Size Used Priority\\n/dev/disk/by-id/swap partition 1024 0 -2\\n",
+            "Filename Type Size Used Priority\n/dev/disk/by-id/swap partition 1024 0 -2\n",
         )
         .expect("write swaps");
-        assert!(device_uses_active_swap(&disk, &swaps, &dev_root, &sys_class_block));
+        assert!(device_uses_active_swap(
+            &disk,
+            &swaps,
+            &dev_root,
+            &sys_class_block
+        ));
         fs::remove_dir_all(temp).expect("remove temporary directory");
     }
 
