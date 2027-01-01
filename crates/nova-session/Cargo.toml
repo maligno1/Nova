@@ -3,6 +3,7 @@ name = "nova-session"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 
 [dependencies]
 nova-core = { path = "../nova-core" }
