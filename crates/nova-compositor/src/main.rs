@@ -58,6 +58,13 @@ struct NovaState {
     seat: Seat<Self>,
     pointer: PointerHandle<Self>,
     space: Space<Window>,
+    window_drag: Option<WindowDrag>,
+}
+
+struct WindowDrag {
+    window: Window,
+    pointer_origin: Point<f64, Logical>,
+    window_origin: Point<i32, Logical>,
 }
 
 #[derive(Default)]
@@ -199,6 +206,24 @@ impl SeatHandler for NovaState {
 }
 
 impl NovaState {
+    fn update_window_drag(&mut self, pointer_location: Point<f64, Logical>) {
+        let Some(drag) = self.window_drag.as_ref() else {
+            return;
+        };
+
+        let delta = Point::<f64, Logical>::from((
+            pointer_location.x - drag.pointer_origin.x,
+            pointer_location.y - drag.pointer_origin.y,
+        ))
+        .to_i32_round();
+        let target = Point::from((
+            drag.window_origin.x + delta.x,
+            drag.window_origin.y + delta.y,
+        ));
+        self.space.relocate_element(&drag.window, target);
+        tracing::debug!(x = target.x, y = target.y, "NOVA: moved window with Alt+left drag");
+    }
+
     fn focus_window(&mut self, surface: WlSurface, serial: smithay::utils::Serial) {
         let target = self
             .space
@@ -292,6 +317,7 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
         seat,
         pointer,
         space: Space::default(),
+        window_drag: None,
     };
 
     let socket_name =
@@ -336,6 +362,8 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
             WinitEvent::Input(InputEvent::PointerMotion { event }) => {
                 let location = state.pointer.current_location()
                     + PointerMotionEvent::<winit::WinitInput>::delta(&event);
+                state.update_window_drag(location);
+                state.update_window_drag(location);
                 let under = state.surface_under(location);
                 tracing::debug!(
                     x = location.x,
@@ -428,6 +456,11 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                 let serial = SERIAL_COUNTER.next_serial();
                 tracing::debug!("NOVA: pointer button received");
                 let state_button = wl_pointer::ButtonState::from(event.state());
+                if state_button == wl_pointer::ButtonState::Released
+                    && event.button_code() == 0x110
+                {
+                    state.window_drag = None;
+                }
                 if state_button == wl_pointer::ButtonState::Pressed
                     && let Some(surface) = state.pointer.current_focus()
                 {
@@ -440,8 +473,17 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                         .elements()
                         .find(|window| window.toplevel().unwrap().wl_surface() == &root)
                         .cloned();
-                    if window.is_some() {
+                    if let Some(window) = window {
                         state.focus_window(root, serial);
+                        if event.button_code() == 0x110 && keyboard.modifier_state().alt
+                            && let Some(window_origin) = state.space.element_location(&window)
+                        {
+                            state.window_drag = Some(WindowDrag {
+                                window,
+                                pointer_origin: state.pointer.current_location(),
+                                window_origin,
+                            });
+                        }
                     }
                 }
                 let pointer = state.pointer.clone();
