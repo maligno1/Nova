@@ -283,7 +283,7 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                         button: event.button_code(),
                         state: state_button.try_into().expect("valid pointer button state"),
                         serial,
-                        time: 0,
+                        time: Event::<winit::WinitInput>::time_msec(&event),
                     },
                 );
                 pointer.frame(&mut state);
