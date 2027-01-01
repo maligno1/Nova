@@ -1,8 +1,268 @@
-//! NOVA Wayland compositor bootstrap.
-//! This intentionally fails closed until Smithay, renderer and session support exist.
-fn main() {
-    eprintln!(
-        "NOVA compositor: bootstrap only; the Smithay Wayland backend is not implemented yet."
-    );
-    std::process::exit(78);
+//! Experimental nested NOVA Wayland compositor.
+//!
+//! This is the first protocol/rendering prototype. It runs inside an existing
+//! graphical session using Smithay's Winit backend; it is not yet the native
+//! DRM/VT compositor used by the live ISO.
+
+use std::{os::unix::io::OwnedFd, sync::Arc, time::Instant};
+
+use smithay::{
+    backend::{
+        input::{InputEvent, KeyboardKeyEvent},
+        renderer::{
+            element::{
+                surface::{render_elements_from_surface_tree, WaylandSurfaceRenderElement},
+                Kind,
+            },
+            gles::GlesRenderer,
+            utils::draw_render_elements,
+            Color32F, Frame, Renderer,
+        },
+        winit::{self, WinitEvent},
+    },
+    delegate_compositor, delegate_data_device, delegate_seat, delegate_shm, delegate_xdg_shell,
+    input::{keyboard::FilterResult, Seat, SeatHandler, SeatState},
+    reexports::wayland_server::{protocol::wl_seat, Display},
+    utils::{Rectangle, Transform},
+    wayland::{
+        buffer::BufferHandler,
+        compositor::{
+            with_surface_tree_downward, CompositorClientState, CompositorHandler, CompositorState,
+            SurfaceAttributes, TraversalAction,
+        },
+        selection::{
+            data_device::{ClientDndGrabHandler, DataDeviceHandler, DataDeviceState, ServerDndGrabHandler},
+            SelectionHandler,
+        },
+        shell::xdg::{PopupSurface, PositionerState, ToplevelSurface, XdgShellHandler, XdgShellState},
+        shm::{ShmHandler, ShmState},
+    },
+};
+use wayland_protocols::xdg::shell::server::xdg_toplevel;
+use wayland_server::{
+    backend::{ClientData, ClientId, DisconnectReason},
+    protocol::{wl_buffer, wl_surface::WlSurface},
+    Client, ListeningSocket,
+};
+
+struct NovaState {
+    compositor_state: CompositorState,
+    xdg_shell_state: XdgShellState,
+    shm_state: ShmState,
+    seat_state: SeatState<Self>,
+    data_device_state: DataDeviceState,
+    seat: Seat<Self>,
 }
+
+#[derive(Default)]
+struct NovaClientState {
+    compositor_state: CompositorClientState,
+}
+
+impl ClientData for NovaClientState {
+    fn initialized(&self, _client_id: ClientId) {}
+    fn disconnected(&self, _client_id: ClientId, _reason: DisconnectReason) {}
+}
+
+impl BufferHandler for NovaState {
+    fn buffer_destroyed(&mut self, _buffer: &wl_buffer::WlBuffer) {}
+}
+
+impl XdgShellHandler for NovaState {
+    fn xdg_shell_state(&mut self) -> &mut XdgShellState {
+        &mut self.xdg_shell_state
+    }
+
+    fn new_toplevel(&mut self, surface: ToplevelSurface) {
+        surface.with_pending_state(|state| {
+            state.states.set(xdg_toplevel::State::Activated);
+        });
+        surface.send_configure();
+        tracing::info!("NOVA: new Wayland toplevel");
+    }
+
+    fn new_popup(&mut self, _surface: PopupSurface, _positioner: PositionerState) {}
+    fn grab(&mut self, _surface: PopupSurface, _seat: wl_seat::WlSeat, _serial: smithay::utils::Serial) {}
+    fn reposition_request(&mut self, _surface: PopupSurface, _positioner: PositionerState, _token: u32) {}
+}
+
+impl SelectionHandler for NovaState {
+    type SelectionUserData = ();
+}
+
+impl DataDeviceHandler for NovaState {
+    fn data_device_state(&self) -> &DataDeviceState {
+        &self.data_device_state
+    }
+}
+
+impl ClientDndGrabHandler for NovaState {}
+impl ServerDndGrabHandler for NovaState {
+    fn send(&mut self, _mime_type: String, _fd: OwnedFd, _seat: Seat<Self>) {}
+}
+
+impl CompositorHandler for NovaState {
+    fn compositor_state(&mut self) -> &mut CompositorState {
+        &mut self.compositor_state
+    }
+
+    fn client_compositor_state<'a>(&self, client: &'a Client) -> &'a CompositorClientState {
+        &client.get_data::<NovaClientState>().expect("NOVA client state").compositor_state
+    }
+
+    fn commit(&mut self, surface: &WlSurface) {
+        smithay::backend::renderer::utils::on_commit_buffer_handler::<Self>(surface);
+    }
+}
+
+impl ShmHandler for NovaState {
+    fn shm_state(&self) -> &ShmState {
+        &self.shm_state
+    }
+}
+
+impl SeatHandler for NovaState {
+    type KeyboardFocus = WlSurface;
+    type PointerFocus = WlSurface;
+    type TouchFocus = WlSurface;
+
+    fn seat_state(&mut self) -> &mut SeatState<Self> {
+        &mut self.seat_state
+    }
+
+    fn focus_changed(&mut self, _seat: &Seat<Self>, _focused: Option<&WlSurface>) {}
+    fn cursor_image(&mut self, _seat: &Seat<Self>, _image: smithay::input::pointer::CursorImageStatus) {}
+}
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    tracing_subscriber::fmt()
+        .with_env_filter(
+            tracing_subscriber::EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info")),
+        )
+        .init();
+
+    run_nested()
+}
+
+fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
+    let mut display: Display<NovaState> = Display::new()?;
+    let dh = display.handle();
+
+    let compositor_state = CompositorState::new::<NovaState>(&dh);
+    let shm_state = ShmState::new::<NovaState>(&dh, Vec::new());
+    let mut seat_state = SeatState::new();
+    let seat = seat_state.new_wl_seat(&dh, "nova-seat");
+
+    let mut state = NovaState {
+        compositor_state,
+        xdg_shell_state: XdgShellState::new::<NovaState>(&dh),
+        shm_state,
+        seat_state,
+        data_device_state: DataDeviceState::new::<NovaState>(&dh),
+        seat,
+    };
+
+    let socket_name = std::env::var("NOVA_WAYLAND_SOCKET").unwrap_or_else(|_| "wayland-nova".into());
+    let listener = ListeningSocket::bind(socket_name.as_str())?;
+    let mut clients = Vec::new();
+    let (mut backend, mut winit) = winit::init::<GlesRenderer>()?;
+    let keyboard = state.seat.add_keyboard(Default::default(), 200, 200)?;
+    let start_time = Instant::now();
+
+    tracing::info!(socket = %socket_name, "NOVA nested compositor started");
+    tracing::info!("Connect a Wayland client with WAYLAND_DISPLAY={}", socket_name);
+
+    loop {
+        let status = winit.dispatch_new_events(|event| match event {
+            WinitEvent::Input(InputEvent::Keyboard { event }) => {
+                keyboard.input::<(), _>(
+                    &mut state,
+                    event.key_code(),
+                    event.state(),
+                    0.into(),
+                    0,
+                    |_, _, _| FilterResult::Forward,
+                );
+            }
+            WinitEvent::Input(_) | WinitEvent::Resized { .. } => {}
+            _ => {}
+        });
+
+        if let ::winit::platform::pump_events::PumpStatus::Exit(_) = status {
+            break;
+        }
+
+        let size = backend.window_size();
+        let damage = Rectangle::from_size(size);
+        {
+            let (renderer, mut framebuffer) = backend.bind()?;
+            let elements = state
+                .xdg_shell_state
+                .toplevel_surfaces()
+                .iter()
+                .flat_map(|surface| {
+                    render_elements_from_surface_tree(
+                        renderer,
+                        surface.wl_surface(),
+                        (0, 0),
+                        1.0,
+                        1.0,
+                        Kind::Unspecified,
+                    )
+                })
+                .collect::<Vec<WaylandSurfaceRenderElement<GlesRenderer>>>();
+
+            let mut frame = renderer.render(&mut framebuffer, size, Transform::Flipped180)?;
+            frame.clear(Color32F::new(0.025, 0.035, 0.065, 1.0), &[damage])?;
+            draw_render_elements(&mut frame, 1.0, &elements, &[damage])?;
+            frame.finish()?;
+
+            for surface in state.xdg_shell_state.toplevel_surfaces() {
+                send_frame_callbacks(surface.wl_surface(), start_time.elapsed().as_millis() as u32);
+            }
+
+            if let Some(stream) = listener.accept()? {
+                let client = display
+                    .handle()
+                    .insert_client(stream, Arc::new(NovaClientState::default()))?;
+                clients.push(client);
+                tracing::info!("NOVA: Wayland client connected");
+            }
+
+            display.dispatch_clients(&mut state)?;
+            display.flush_clients()?;
+        }
+
+        backend.submit(Some(&[damage]))?;
+    }
+
+    tracing::info!("NOVA nested compositor stopped");
+    Ok(())
+}
+
+fn send_frame_callbacks(surface: &WlSurface, time: u32) {
+    with_surface_tree_downward(
+        surface,
+        (),
+        |_, _, &()| TraversalAction::DoChildren(()),
+        |_surface, states, &()| {
+            for callback in states
+                .cached_state
+                .get::<SurfaceAttributes>()
+                .current()
+                .frame_callbacks
+                .drain(..)
+            {
+                callback.done(time);
+            }
+        },
+        |_, _, &()| true,
+    );
+}
+
+delegate_xdg_shell!(NovaState);
+delegate_compositor!(NovaState);
+delegate_shm!(NovaState);
+delegate_seat!(NovaState);
+delegate_data_device!(NovaState);
