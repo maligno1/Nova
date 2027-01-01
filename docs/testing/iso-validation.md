@@ -4,7 +4,7 @@ The CI image is an engineering live image, not an installer release. Do not inst
 
 ## Build
 
-On Arch Linux, install `archiso` and run:
+On Arch Linux, install `archiso` and Rust/Cargo, then run:
 
 ```bash
 sudo bash scripts/build-iso.sh
@@ -28,4 +28,4 @@ Use a disposable VM with UEFI firmware (OVMF), at least 4 GiB RAM and 2 CPU core
 
 Record GPU PCI ID, kernel version, Mesa version, monitor model, connector, EDID, refresh rates and logs. Validate HDMI/DisplayPort output, multi-monitor behavior, suspend/resume, audio, Vulkan and game workloads. HDR and VRR are not considered supported until the full display path has been verified with suitable hardware and test patterns.
 
-Capture logs with `journalctl -b`, `dmesg`, `vulkaninfo --summary` and `modetest -c` where applicable. Keep test results with the exact ISO SHA-256 and Git commit.
+Run `nova-doctor` from the live TTY to collect a read-only summary of the kernel, AMD DRM devices, connector states and Vulkan information. Capture logs with `journalctl -b`, `dmesg`, `vulkaninfo --summary` and `modetest -c` where applicable. Keep test results with the exact ISO SHA-256 and Git commit.
