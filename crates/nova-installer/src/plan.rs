@@ -66,17 +66,20 @@ impl InstallPlan {
         if self.target.size_bytes == 0 {
             return Err(PlanError::UnknownDiskCapacity);
         }
+
+        // Check arithmetic before minimum sizes so overflow is never masked by
+        // a secondary validation error on either partition.
+        let required = self
+            .efi_bytes
+            .checked_add(self.root_bytes)
+            .ok_or(PlanError::SizeOverflow)?;
+
         if self.efi_bytes < MIN_EFI_BYTES {
             return Err(PlanError::EfiPartitionTooSmall);
         }
         if self.root_bytes < MIN_ROOT_BYTES {
             return Err(PlanError::RootPartitionTooSmall);
         }
-
-        let required = self
-            .efi_bytes
-            .checked_add(self.root_bytes)
-            .ok_or(PlanError::SizeOverflow)?;
         if required > self.target.size_bytes {
             return Err(PlanError::PartitionsExceedDisk);
         }
