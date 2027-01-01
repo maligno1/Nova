@@ -8,4 +8,5 @@ install_dir="nova"
 buildmodes=('iso')
 bootmodes=('uefi.systemd-boot')
 arch="x86_64"
+pacman_conf="pacman.conf"
 airootfs_image_type="squashfs"
