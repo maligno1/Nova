@@ -132,6 +132,7 @@ if [[ -z "${WINDOW_ID}" ]]; then
     echo "Could not locate the nested NOVA host window for pointer injection." >&2
     exit 1
 fi
+xdotool windowfocus --sync "${WINDOW_ID}"
 xdotool mousemove --window "${WINDOW_ID}" 100 100 click 1
 for _ in $(seq 1 50); do
     if grep -q "NOVA_TEST_POINTER_BUTTON" "${RUNTIME_DIR}/client.log"; then break; fi
