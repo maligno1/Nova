@@ -20,7 +20,7 @@ Este seguimiento distingue lo implementado de lo que todavía está en desarroll
 | Sesión de escritorio / shell NOVA | Pendiente | Hay un lanzador mínimo; todavía no existe un shell completo con panel, menú, configuración ni gestor de ventanas terminado. |
 | Backend gráfico DRM/KMS | Pendiente | No hay sesión de compositor nativa sobre la GPU/VT; el backend actual es anidado sobre Winit. |
 | Diagnóstico AMD | Parcial | Herramienta de diagnóstico de solo lectura para detectar información de AMD, nodos DRM y Vulkan; falta validación exhaustiva en hardware real. |
-| Instalador | Parcial | Inventario de discos de solo lectura, validación de destino y vista previa de un esquema UEFI. No particiona, formatea ni instala. |
+| Instalador | Parcial | Inventario de discos de solo lectura, validación de destino y vista previa UEFI por CLI. Añadido un selector interactivo de disco que permite revisar el esquema propuesto sin escribir en el dispositivo. No particiona, formatea ni instala. |
 | ISO arrancable | En validación | Existe un perfil Archiso y un workflow de construcción. El arranque y la experiencia completa de NOVA deben validarse; incluir binarios no equivale a ofrecer un escritorio funcional. |
 | HDR10 / VRR | Pendiente | Objetivos de diseño, todavía sin implementación ni pruebas funcionales de extremo a extremo. |
 | Pruebas automatizadas | Parcial | CI ejecuta formato, Clippy, tests, compilación release y smoke test del compositor anidado. La suite debe seguir ampliándose. |
@@ -29,7 +29,7 @@ Este seguimiento distingue lo implementado de lo que todavía está en desarroll
 
 - El compositor experimental puede crear una sesión Wayland anidada y gestionar superficies xdg-shell con búferes SHM.
 - Se procesa entrada básica de teclado y puntero; se pueden elevar y enfocar ventanas al hacer clic.
-- El instalador puede enumerar discos completos sin escribir en ellos y validar una propuesta básica de particionado UEFI.
+- El instalador puede enumerar discos completos sin escribir en ellos, validar una propuesta básica UEFI y ofrecer un flujo interactivo para seleccionar un disco y revisar la propuesta. Sigue siendo una vista previa no destructiva.
 - El repositorio tiene workflows de GitHub Actions para calidad Rust y construcción de la ISO.
 
 ### Qué falta para NOVA OS 0.1
