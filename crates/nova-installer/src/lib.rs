@@ -46,8 +46,7 @@ fn enumerate_from(root: &Path) -> io::Result<Vec<BlockDevice>> {
         let sectors = read_trimmed(sysfs.join("size"))
             .and_then(|value| value.parse::<u64>().ok())
             .unwrap_or(0);
-        let removable =
-            read_trimmed(sysfs.join("removable")).is_some_and(|value| value == "1");
+        let removable = read_trimmed(sysfs.join("removable")).is_some_and(|value| value == "1");
         let model = read_trimmed(sysfs.join("device/model")).filter(|value| !value.is_empty());
 
         devices.push(BlockDevice {
