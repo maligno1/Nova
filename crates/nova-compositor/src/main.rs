@@ -60,7 +60,7 @@ struct NovaState {
     space: Space<Window>,
     window_drag: Option<WindowDrag>,
     window_resize: Option<WindowResize>,
-    last_pointer_button_serial: Option<Serial>,
+    last_pointer_button: Option<(Serial, u32)>,
 }
 
 struct WindowDrag {
@@ -119,7 +119,7 @@ impl XdgShellHandler for NovaState {
         &mut self,
         _surface: PopupSurface,
         _seat: wl_seat::WlSeat,
-        _serial: smithay::utils::Serial,
+        serial: smithay::utils::Serial,
     ) {
     }
     fn reposition_request(
@@ -137,6 +137,10 @@ impl XdgShellHandler for NovaState {
         _serial: smithay::utils::Serial,
         edges: xdg_toplevel::ResizeEdge,
     ) {
+        if self.last_pointer_button != Some((serial, 0x110)) {
+            tracing::warn!("NOVA: rejected resize request without matching left-button press");
+            return;
+        }
         let Some(window) = self
             .space
             .elements()
@@ -421,7 +425,7 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
         space: Space::default(),
         window_drag: None,
         window_resize: None,
-        last_pointer_button_serial: None,
+        last_pointer_button: None,
     };
 
     let socket_name =
@@ -566,9 +570,9 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                 tracing::debug!("NOVA: pointer button received");
                 let state_button = wl_pointer::ButtonState::from(event.state());
                 if state_button == wl_pointer::ButtonState::Pressed {
-                    state.last_pointer_button_serial = Some(serial);
+                    state.last_pointer_button = Some((serial, event.button_code()));
                 } else if state_button == wl_pointer::ButtonState::Released {
-                    state.last_pointer_button_serial = None;
+                    state.last_pointer_button = None;
                 }
                 if state_button == wl_pointer::ButtonState::Released && event.button_code() == 0x110
                 {
