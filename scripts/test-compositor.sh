@@ -134,21 +134,23 @@ if [[ -z "${WINDOW_ID}" ]]; then
 fi
 xdotool mousemove --window "${WINDOW_ID}" 100 100 click 1
 for _ in $(seq 1 50); do
-    if grep -q "NOVA_TEST_POINTER_BUTTON" "${RUNTIME_DIR}/client.log"; then
-        break
-    fi
-    if ! kill -0 "${CLIENT_PID}" 2>/dev/null; then
-        cat "${RUNTIME_DIR}/client.log" >&2
-        cat "${LOG_FILE}" >&2
-        exit 1
-    fi
+    if grep -q "NOVA_TEST_POINTER_BUTTON" "${RUNTIME_DIR}/client.log"; then break; fi
+    if ! kill -0 "${CLIENT_PID}" 2>/dev/null; then cat "${RUNTIME_DIR}/client.log" >&2; exit 1; fi
     sleep 0.1
 done
 if ! grep -q "NOVA_TEST_POINTER_BUTTON" "${RUNTIME_DIR}/client.log"; then
     echo "Wayland client did not receive the injected pointer button." >&2
-    cat "${RUNTIME_DIR}/client.log" >&2
-    cat "${LOG_FILE}" >&2
-    exit 1
+    cat "${RUNTIME_DIR}/client.log" >&2; cat "${LOG_FILE}" >&2; exit 1
+fi
+xdotool key a
+for _ in $(seq 1 50); do
+    if grep -q "NOVA_TEST_KEYBOARD_KEY" "${RUNTIME_DIR}/client.log"; then break; fi
+    if ! kill -0 "${CLIENT_PID}" 2>/dev/null; then cat "${RUNTIME_DIR}/client.log" >&2; exit 1; fi
+    sleep 0.1
+done
+if ! grep -q "NOVA_TEST_KEYBOARD_KEY" "${RUNTIME_DIR}/client.log"; then
+    echo "Wayland client did not receive the injected keyboard key." >&2
+    cat "${RUNTIME_DIR}/client.log" >&2; cat "${LOG_FILE}" >&2; exit 1
 fi
 wait "${CLIENT_PID}"
 CLIENT_PID=""
@@ -167,4 +169,4 @@ if [[ "${disconnected}" -lt 2 ]] || ! grep -q "NOVA: Wayland toplevel unmapped" 
     cat "${LOG_FILE}" >&2
     exit 1
 fi
-echo "NOVA nested compositor integration test passed: xdg toplevel configured, shm buffer committed, pointer click delivered, and toplevel/client teardown observed."
+echo "NOVA nested compositor integration test passed: xdg toplevel configured, shm buffer committed, pointer click and keyboard key delivered, and toplevel/client teardown observed."
