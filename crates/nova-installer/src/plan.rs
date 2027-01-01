@@ -41,14 +41,14 @@ pub struct PartitionRange {
 impl PartitionRange {
     /// Number of logical sectors in this partition.
     #[must_use]
-    pub fn sectors(self) -> u64 {
-        self.end_lba - self.start_lba
+    pub fn sectors(self) -> Option<u64> {
+        self.end_lba.checked_sub(self.start_lba)
     }
 
     /// Partition capacity in bytes.
     #[must_use]
-    pub fn size_bytes(self, logical_sector_size: u32) -> u64 {
-        self.sectors() * u64::from(logical_sector_size)
+    pub fn size_bytes(self, logical_sector_size: u32) -> Option<u64> {
+        self.sectors()?.checked_mul(u64::from(logical_sector_size))
     }
 }
 
@@ -139,7 +139,10 @@ impl InstallPlan {
             start_lba: efi_end,
             end_lba: root_end,
         };
-        if root.size_bytes(self.target.logical_sector_size) < MIN_ROOT_BYTES {
+        let root_size_bytes = root
+            .size_bytes(self.target.logical_sector_size)
+            .ok_or(PlanError::SizeOverflow)?;
+        if root_size_bytes < MIN_ROOT_BYTES {
             return Err(PlanError::DiskTooSmallForGpt);
         }
         Ok(GptLayout {
@@ -237,10 +240,10 @@ mod tests {
         let layout = plan.gpt_layout().expect("valid GPT layout");
         assert_eq!(layout.efi.start_lba * 512 % GPT_ALIGNMENT_BYTES, 0);
         assert_eq!(layout.root.start_lba * 512 % GPT_ALIGNMENT_BYTES, 0);
-        assert_eq!(layout.efi.size_bytes(512), MIN_EFI_BYTES);
+        assert_eq!(layout.efi.size_bytes(512), Some(MIN_EFI_BYTES));
         assert_eq!(layout.efi.end_lba, layout.root.start_lba);
-        assert_eq!(layout.root.size_bytes(512), plan.root_bytes);
-        assert!(layout.root.size_bytes(512) >= MIN_ROOT_BYTES);
+        assert_eq!(layout.root.size_bytes(512), Some(plan.root_bytes));
+        assert!(layout.root.size_bytes(512).is_some_and(|size| size >= MIN_ROOT_BYTES));
     }
 
     #[test]
@@ -250,9 +253,9 @@ mod tests {
         let layout = plan.gpt_layout().expect("4Kn GPT layout");
         assert_eq!(layout.efi.start_lba * 4096 % GPT_ALIGNMENT_BYTES, 0);
         assert_eq!(layout.root.start_lba * 4096 % GPT_ALIGNMENT_BYTES, 0);
-        assert_eq!(layout.efi.size_bytes(4096), MIN_EFI_BYTES);
-        assert_eq!(layout.root.size_bytes(4096), plan.root_bytes);
-        assert!(layout.root.size_bytes(4096) >= MIN_ROOT_BYTES);
+        assert_eq!(layout.efi.size_bytes(4096), Some(MIN_EFI_BYTES));
+        assert_eq!(layout.root.size_bytes(4096), Some(plan.root_bytes));
+        assert!(layout.root.size_bytes(4096).is_some_and(|size| size >= MIN_ROOT_BYTES));
     }
 
     #[test]
@@ -301,6 +304,22 @@ mod tests {
         plan.efi_bytes = MIN_EFI_BYTES;
         plan.root_bytes = MIN_ROOT_BYTES;
         assert_eq!(plan.gpt_layout(), Err(PlanError::DiskTooSmallForGpt));
+    }
+
+    #[test]
+    fn partition_range_size_rejects_reversed_ranges_and_overflow() {
+        let reversed = PartitionRange {
+            start_lba: 10,
+            end_lba: 9,
+        };
+        assert_eq!(reversed.sectors(), None);
+        assert_eq!(reversed.size_bytes(512), None);
+
+        let overflowing = PartitionRange {
+            start_lba: 0,
+            end_lba: u64::MAX,
+        };
+        assert_eq!(overflowing.size_bytes(u32::MAX), None);
     }
 
     #[test]
