@@ -215,6 +215,23 @@ mod tests {
         fs::remove_dir_all(temp).expect("remove temporary directory");
     }
 
+
+    #[test]
+    fn detects_a_mounted_whole_disk() {
+        let temp = tempfile_dir();
+        let disk = temp.join("devices/vda");
+        let dev_root = temp.join("dev/block");
+        fs::create_dir_all(&disk).expect("create disk");
+        fs::create_dir_all(&dev_root).expect("create dev block");
+        std::os::unix::fs::symlink(&disk, dev_root.join("252:0"))
+            .expect("link whole disk device");
+        let mountinfo = temp.join("mountinfo");
+        fs::write(&mountinfo, "36 25 252:0 / /mnt/data rw - ext4 /dev/vda rw\\n")
+            .expect("write mountinfo");
+        assert!(device_has_mounted_filesystem(&disk, &mountinfo, &dev_root));
+        fs::remove_dir_all(temp).expect("remove temporary directory");
+    }
+
     #[test]
     fn detects_mounted_device_mapper_through_its_slaves() {
         let temp = tempfile_dir();
