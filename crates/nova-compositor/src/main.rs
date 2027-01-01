@@ -137,9 +137,16 @@ impl XdgShellHandler for NovaState {
         _serial: smithay::utils::Serial,
         edges: xdg_toplevel::ResizeEdge,
     ) {
-        let Some(window) = self.space.elements().find(|window| {
-            window.toplevel().is_some_and(|toplevel| toplevel.wl_surface() == surface.wl_surface())
-        }).cloned() else {
+        let Some(window) = self
+            .space
+            .elements()
+            .find(|window| {
+                window
+                    .toplevel()
+                    .is_some_and(|toplevel| toplevel.wl_surface() == surface.wl_surface())
+            })
+            .cloned()
+        else {
             tracing::warn!("NOVA: ignored resize request for an unmapped toplevel");
             return;
         };
@@ -253,7 +260,8 @@ impl NovaState {
         let delta = Point::<f64, Logical>::from((
             pointer_location.x - resize.pointer_origin.x,
             pointer_location.y - resize.pointer_origin.y,
-        )).to_i32_round::<i32>();
+        ))
+        .to_i32_round::<i32>();
         let (size, location) = resized_window_geometry(
             resize.initial_size,
             resize.window_origin,
@@ -670,7 +678,9 @@ fn resized_window_geometry(
             | xdg_toplevel::ResizeEdge::TopLeft
             | xdg_toplevel::ResizeEdge::TopRight
     ) {
-        location.y = location.y.saturating_add(initial_size.h.saturating_sub(size.h));
+        location.y = location
+            .y
+            .saturating_add(initial_size.h.saturating_sub(size.h));
     }
     (size, location)
 }
@@ -712,7 +722,7 @@ delegate_data_device!(NovaState);
 
 #[cfg(test)]
 mod tests {
-    use super::{axis_v120, resized_window_geometry, xdg_toplevel, Logical, Point, Size};
+    use super::{Logical, Point, Size, axis_v120, resized_window_geometry, xdg_toplevel};
 
     #[test]
     fn resizing_from_right_and_bottom_keeps_origin() {
