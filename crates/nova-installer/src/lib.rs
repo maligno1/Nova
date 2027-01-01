@@ -1,7 +1,7 @@
 //! Read-only block-device inventory and safe planning for the NOVA installer.
 
 pub mod plan;
-pub use plan::{InstallPlan, InstallTarget, MIN_EFI_BYTES, MIN_ROOT_BYTES, PlanError};
+pub use plan::{GptLayout, InstallPlan, InstallTarget, PartitionRange, PlanError, GPT_ALIGNMENT_LBAS, MIN_EFI_BYTES, MIN_ROOT_BYTES};
 
 // This module deliberately does not open block devices for writing and does
 // not execute partitioning, formatting, or mount commands.
