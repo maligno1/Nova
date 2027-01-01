@@ -263,7 +263,7 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                     &MotionEvent {
                         location,
                         serial: SERIAL_COUNTER.next_serial(),
-                        time: event.time_msec(),
+                        time: Event::<winit::WinitInput>::time_msec(&event),
                     },
                 );
                 pointer.frame(&mut state);
