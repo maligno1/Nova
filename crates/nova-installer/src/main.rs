@@ -7,7 +7,8 @@ use std::{
 };
 
 use nova_installer::{
-    BlockDevice, GPT_ALIGNMENT_BYTES, InstallPlan, InstallTarget, MIN_EFI_BYTES, enumerate_block_devices,
+    BlockDevice, GPT_ALIGNMENT_BYTES, InstallPlan, InstallTarget, MIN_EFI_BYTES,
+    enumerate_block_devices,
 };
 
 fn main() -> ExitCode {
@@ -157,7 +158,9 @@ fn preview_plan(devices: &[BlockDevice], requested: Option<std::path::PathBuf>) 
         return ExitCode::FAILURE;
     }
     let Some(root_bytes) = preview_root_bytes(device.size_bytes) else {
-        eprintln!("Selected disk is too small for the EFI partition, GPT metadata and alignment reserve.");
+        eprintln!(
+            "Selected disk is too small for the EFI partition, GPT metadata and alignment reserve."
+        );
         return ExitCode::FAILURE;
     };
 
