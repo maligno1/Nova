@@ -31,6 +31,7 @@ The long-term goal is a Wayland-native desktop with a first-party compositor and
 - `crates/nova-core` — shared platform and session types
 - `crates/nova-compositor` — compositor bootstrap; Smithay backend pending
 - `crates/nova-session` — separate session launcher
+- `crates/nova-doctor` — read-only AMD, DRM connector and Vulkan diagnostics
 - `profiles/nova` — AMD x86_64 Archiso live profile
 - `scripts/build-iso.sh` — local ISO build entry point
 - `docs/architecture.md` — component boundaries
@@ -47,7 +48,7 @@ On an Arch Linux build host with `archiso` installed:
 sudo bash scripts/build-iso.sh
 ```
 
-GitHub Actions checks Rust formatting, Clippy, tests and release compilation. The ISO workflow is manually dispatched and publishes a short-lived engineering artifact. Every ISO must be boot-tested before it is treated as usable.
+Run `cargo run --release -p nova-doctor` on an Arch-based system for read-only hardware diagnostics. GitHub Actions checks Rust formatting, Clippy, tests and release compilation. The ISO workflow is manually dispatched and publishes a short-lived engineering artifact. Every ISO must be boot-tested before it is treated as usable.
 
 ## Development policy
 
