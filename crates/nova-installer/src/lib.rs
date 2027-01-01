@@ -46,8 +46,12 @@ fn enumerate_from(root: &Path) -> io::Result<Vec<BlockDevice>> {
             continue;
         }
 
-        let sectors = read_trimmed(sysfs.join("size"))
+        // sysfs reports 512-byte sectors. Treat malformed values and
+        // multiplication overflow as unknown capacity instead of saturating
+        // to a plausible-looking (but incorrect) disk size.
+        let size_bytes = read_trimmed(sysfs.join("size"))
             .and_then(|value| value.parse::<u64>().ok())
+            .and_then(sectors_to_bytes)
             .unwrap_or(0);
         let removable = read_trimmed(sysfs.join("removable")).is_some_and(|value| value == "1");
         let model = read_trimmed(sysfs.join("device/model")).filter(|value| !value.is_empty());
@@ -55,7 +59,7 @@ fn enumerate_from(root: &Path) -> io::Result<Vec<BlockDevice>> {
         devices.push(BlockDevice {
             device_path: PathBuf::from("/dev").join(&name),
             name,
-            size_bytes: sectors.saturating_mul(512),
+            size_bytes,
             model,
             removable,
         });
@@ -63,6 +67,10 @@ fn enumerate_from(root: &Path) -> io::Result<Vec<BlockDevice>> {
 
     devices.sort_by(|left, right| left.name.cmp(&right.name));
     Ok(devices)
+}
+
+fn sectors_to_bytes(sectors: u64) -> Option<u64> {
+    sectors.checked_mul(512)
 }
 
 fn read_trimmed(path: impl AsRef<Path>) -> Option<String> {
@@ -73,7 +81,7 @@ fn read_trimmed(path: impl AsRef<Path>) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::enumerate_from;
+    use super::{enumerate_from, sectors_to_bytes};
     use std::{
         fs,
         path::Path,
@@ -115,11 +123,30 @@ mod tests {
     }
 
     #[test]
+    fn sector_conversion_rejects_overflow() {
+        assert_eq!(sectors_to_bytes(2), Some(1024));
+        assert_eq!(sectors_to_bytes(u64::MAX), None);
+    }
+
+    #[test]
     fn reports_unknown_capacity_as_zero_without_panicking() {
         let temp = tempfile_dir();
         let disk = temp.join("vda");
         fs::create_dir_all(&disk).expect("create disk");
         let devices = enumerate_from(Path::new(&temp)).expect("enumerate");
+        assert_eq!(devices[0].size_bytes, 0);
+        fs::remove_dir_all(temp).expect("remove temporary directory");
+    }
+
+    #[test]
+    fn reports_overflowing_sysfs_capacity_as_unknown() {
+        let temp = tempfile_dir();
+        let disk = temp.join("vda");
+        fs::create_dir_all(&disk).expect("create disk");
+        fs::write(disk.join("size"), u64::MAX.to_string()).expect("write overflowing size");
+
+        let devices = enumerate_from(Path::new(&temp)).expect("enumerate");
+        assert_eq!(devices.len(), 1);
         assert_eq!(devices[0].size_bytes, 0);
         fs::remove_dir_all(temp).expect("remove temporary directory");
     }
