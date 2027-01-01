@@ -5,15 +5,28 @@ ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 PROFILE_DIR="${ROOT_DIR}/profiles/nova"
 WORK_DIR="${NOVA_WORK_DIR:-${ROOT_DIR}/work}"
 OUT_DIR="${NOVA_OUT_DIR:-${ROOT_DIR}/out}"
+DOCTOR_BIN="${PROFILE_DIR}/airootfs/usr/local/bin/nova-doctor"
 
 if [[ "${EUID}" -ne 0 ]]; then
-    echo "Run this script as root (for example: sudo $0)." >&2
+    echo "Run this script as root (for example: sudo bash $0)." >&2
     exit 1
 fi
 if ! command -v mkarchiso >/dev/null 2>&1; then
     echo "mkarchiso not found. Install the archiso package on Arch Linux." >&2
     exit 1
 fi
+if ! command -v cargo >/dev/null 2>&1; then
+    echo "cargo not found. Install the rust package before building NOVA." >&2
+    exit 1
+fi
+cleanup() {
+    rm -f "${DOCTOR_BIN}"
+}
+trap cleanup EXIT
+
+cargo build --locked --release --manifest-path "${ROOT_DIR}/Cargo.toml" -p nova-doctor
+install -Dm755 "${ROOT_DIR}/target/release/nova-doctor" "${DOCTOR_BIN}"
 mkdir -p "${WORK_DIR}" "${OUT_DIR}"
 mkarchiso -v -w "${WORK_DIR}" -o "${OUT_DIR}" "${PROFILE_DIR}"
+sha256sum "${OUT_DIR}"/*.iso | tee "${OUT_DIR}/SHA256SUMS"
 echo "NOVA engineering ISO build completed. Inspect ${OUT_DIR} before distributing it."
