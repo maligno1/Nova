@@ -185,17 +185,25 @@ fn preview_plan(devices: &[BlockDevice], requested: Option<std::path::PathBuf>) 
         plan.target.logical_sector_size
     );
     println!("GPT alignment: 1 MiB");
+    let Some(efi_size_bytes) = layout.efi.size_bytes(plan.target.logical_sector_size) else {
+        eprintln!("Cannot calculate EFI partition size without overflow.");
+        return ExitCode::FAILURE;
+    };
+    let Some(root_size_bytes) = layout.root.size_bytes(plan.target.logical_sector_size) else {
+        eprintln!("Cannot calculate root partition size without overflow.");
+        return ExitCode::FAILURE;
+    };
     println!(
         "EFI System Partition: LBA {}..{} ({} bytes)",
         layout.efi.start_lba,
         layout.efi.end_lba,
-        layout.efi.size_bytes(plan.target.logical_sector_size)
+        efi_size_bytes
     );
     println!(
         "NOVA root partition: LBA {}..{} ({} bytes)",
         layout.root.start_lba,
         layout.root.end_lba,
-        layout.root.size_bytes(plan.target.logical_sector_size)
+        root_size_bytes
     );
     println!("Backup GPT metadata: reserved according to logical sector size");
     println!();
