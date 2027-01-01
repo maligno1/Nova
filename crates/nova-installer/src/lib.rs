@@ -215,7 +215,6 @@ mod tests {
         fs::remove_dir_all(temp).expect("remove temporary directory");
     }
 
-
     #[test]
     fn detects_mounted_device_mapper_through_its_slaves() {
         let temp = tempfile_dir();
@@ -229,11 +228,13 @@ mod tests {
         fs::write(partition.join("partition"), "2").expect("mark partition");
         std::os::unix::fs::symlink(&partition, mapper.join("slaves/sda2"))
             .expect("link mapper slave");
-        std::os::unix::fs::symlink(&mapper, dev_root.join("253:0"))
-            .expect("link mapper device");
+        std::os::unix::fs::symlink(&mapper, dev_root.join("253:0")).expect("link mapper device");
         let mountinfo = temp.join("mountinfo");
-        fs::write(&mountinfo, "36 25 253:0 / / rw - ext4 /dev/mapper/root rw\\n")
-            .expect("write mountinfo");
+        fs::write(
+            &mountinfo,
+            "36 25 253:0 / / rw - ext4 /dev/mapper/root rw\\n",
+        )
+        .expect("write mountinfo");
         assert!(device_has_mounted_filesystem(&disk, &mountinfo, &dev_root));
         fs::remove_dir_all(temp).expect("remove temporary directory");
     }
