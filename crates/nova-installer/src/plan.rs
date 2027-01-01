@@ -111,7 +111,12 @@ mod tests {
 
     #[test]
     fn rejects_paths_that_are_not_direct_dev_nodes() {
-        for path in ["/dev/../sda", "/dev/disk/by-id/example", "/etc/sda", "/dev/"] {
+        for path in [
+            "/dev/../sda",
+            "/dev/disk/by-id/example",
+            "/etc/sda",
+            "/dev/",
+        ] {
             let mut plan = valid_plan();
             plan.target.device_path = PathBuf::from(path);
             assert_eq!(plan.validate(), Err(PlanError::InvalidDevicePath), "{path}");
