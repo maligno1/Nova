@@ -205,8 +205,8 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
     );
 
     loop {
-        let status = winit.dispatch_new_events(|event| match event {
-            WinitEvent::Input(InputEvent::Keyboard { event }) => {
+        let status = winit.dispatch_new_events(|event| {
+            if let WinitEvent::Input(InputEvent::Keyboard { event }) = event {
                 keyboard.input::<(), _>(
                     &mut state,
                     event.key_code(),
@@ -216,7 +216,6 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                     |_, _, _| FilterResult::Forward,
                 );
             }
-            _ => {}
         });
 
         if let ::winit::platform::pump_events::PumpStatus::Exit(_) = status {
