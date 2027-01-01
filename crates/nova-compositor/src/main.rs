@@ -220,8 +220,12 @@ impl NovaState {
             drag.window_origin.x + delta.x,
             drag.window_origin.y + delta.y,
         ));
-        self.space.relocate_element(&drag.window, target);
-        tracing::info!(x = target.x, y = target.y, "NOVA: moved window with Alt+left drag");
+        self.space.map_element(drag.window.clone(), target, false);
+        tracing::info!(
+            x = target.x,
+            y = target.y,
+            "NOVA: moved window with Alt+left drag"
+        );
     }
 
     fn focus_window(&mut self, surface: WlSurface, serial: smithay::utils::Serial) {
@@ -456,8 +460,7 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                 let serial = SERIAL_COUNTER.next_serial();
                 tracing::debug!("NOVA: pointer button received");
                 let state_button = wl_pointer::ButtonState::from(event.state());
-                if state_button == wl_pointer::ButtonState::Released
-                    && event.button_code() == 0x110
+                if state_button == wl_pointer::ButtonState::Released && event.button_code() == 0x110
                 {
                     state.window_drag = None;
                 }
@@ -475,7 +478,8 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                         .cloned();
                     if let Some(window) = window {
                         state.focus_window(root, serial);
-                        if event.button_code() == 0x110 && keyboard.modifier_state().alt
+                        if event.button_code() == 0x110
+                            && keyboard.modifier_state().alt
                             && let Some(window_origin) = state.space.element_location(&window)
                         {
                             state.window_drag = Some(WindowDrag {
