@@ -36,7 +36,7 @@ use smithay::{
         buffer::BufferHandler,
         compositor::{
             CompositorClientState, CompositorHandler, CompositorState, SurfaceAttributes,
-            TraversalAction, with_surface_tree_downward,
+            TraversalAction, get_parent, is_sync_subsurface, with_surface_tree_downward,
         },
         selection::{
             SelectionHandler,
@@ -169,6 +169,21 @@ impl CompositorHandler for NovaState {
     fn commit(&mut self, surface: &WlSurface) {
         smithay::backend::renderer::utils::on_commit_buffer_handler::<Self>(surface);
         tracing::info!("NOVA: Wayland surface committed");
+
+        if !is_sync_subsurface(surface) {
+            let mut root = surface.clone();
+            while let Some(parent) = get_parent(&root) {
+                root = parent;
+            }
+            if let Some(window) = self
+                .space
+                .elements()
+                .find(|window| window.toplevel().unwrap().wl_surface() == &root)
+                .cloned()
+            {
+                window.on_commit();
+            }
+        }
     }
 }
 
