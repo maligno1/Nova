@@ -10,7 +10,7 @@ name = "nova-compositor"
 path = "src/main.rs"
 
 [dependencies]
-smithay = { version = "=0.7.1", default-features = false, features = ["backend_winit", "renderer_gl", "wayland_frontend"] }
+smithay = { version = "=0.7.1", default-features = false, features = ["backend_winit", "desktop", "renderer_gl", "wayland_frontend"] }
 winit = { version = "0.30", default-features = false, features = ["wayland", "wayland-dlopen", "x11", "rwh_06"] }
 wayland-protocols = { version = "0.32.8", features = ["server"] }
 wayland-server = "0.31.9"
