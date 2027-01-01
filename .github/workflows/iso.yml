@@ -10,6 +10,7 @@ on:
       - "crates/nova-doctor/**"
       - "crates/nova-compositor/**"
       - "crates/nova-session/**"
+      - "crates/nova-installer/**"
       - "crates/nova-core/**"
       - "scripts/build-iso.sh"
       - "Cargo.toml"
