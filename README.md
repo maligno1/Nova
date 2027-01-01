@@ -42,7 +42,7 @@ The long-term goal is a Wayland-native desktop with a first-party compositor and
 
 ## Build
 
-On an Arch Linux build host with `archiso` installed:
+On an Arch Linux build host with `archiso` and Rust/Cargo installed:
 
 ```bash
 sudo bash scripts/build-iso.sh
