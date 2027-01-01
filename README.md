@@ -34,6 +34,7 @@ The long-term goal is a Wayland-native desktop with a first-party compositor and
 - `crates/nova-doctor` — read-only AMD, DRM connector and Vulkan diagnostics
 - `profiles/nova` — AMD x86_64 Archiso live profile
 - `scripts/build-iso.sh` — local ISO build entry point
+- `docs/desktop/implementation-plan.md` — first graphical prototype plan and acceptance criteria
 - `docs/architecture.md` — component boundaries
 - `docs/roadmap.md` — implementation phases
 - `docs/graphics.md` — AMD, Wayland, HDR and VRR strategy
