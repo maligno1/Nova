@@ -88,7 +88,9 @@ impl std::fmt::Display for PlanError {
             Self::PartitionsExceedDisk => "requested partitions exceed the selected disk capacity",
             Self::DiskTooSmallForGpt => "disk is too small for GPT metadata and aligned partitions",
             Self::UnsupportedLogicalSectorSize => "logical sector size must be 512 or 4096 bytes",
-            Self::DiskCapacityNotSectorAligned => "disk capacity is not a multiple of its logical sector size",
+            Self::DiskCapacityNotSectorAligned => {
+                "disk capacity is not a multiple of its logical sector size"
+            }
         };
         f.write_str(message)
     }
