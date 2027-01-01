@@ -275,7 +275,12 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                 let location = state.pointer.current_location()
                     + PointerMotionEvent::<winit::WinitInput>::delta(&event);
                 let under = state.surface_under(location);
-                tracing::info!(x = location.x, y = location.y, surface_under_pointer = under.is_some(), "NOVA: pointer motion received");
+                tracing::info!(
+                    x = location.x,
+                    y = location.y,
+                    surface_under_pointer = under.is_some(),
+                    "NOVA: pointer motion received"
+                );
                 let pointer = state.pointer.clone();
                 pointer.motion(
                     &mut state,
