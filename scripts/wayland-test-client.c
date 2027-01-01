@@ -19,11 +19,13 @@ struct test_client {
     struct xdg_wm_base *wm_base;
     struct wl_seat *seat;
     struct wl_pointer *pointer;
+    struct wl_keyboard *keyboard;
     struct wl_surface *surface;
     struct xdg_surface *xdg_surface;
     struct xdg_toplevel *toplevel;
     int configured;
     int pointer_pressed;
+    int key_pressed;
 };
 
 static void registry_global(void *data, struct wl_registry *registry,
