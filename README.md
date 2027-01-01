@@ -21,9 +21,9 @@ Este seguimiento distingue lo implementado de lo que todavía está en desarroll
 | Backend gráfico DRM/KMS | Pendiente | No hay sesión de compositor nativa sobre la GPU/VT; el backend actual es anidado sobre Winit. |
 | Diagnóstico AMD | Parcial | Herramienta de diagnóstico de solo lectura para detectar información de AMD, nodos DRM y Vulkan; falta validación exhaustiva en hardware real. |
 | Instalador | Parcial | Inventario de discos de solo lectura; falla de forma conservadora si no puede determinar si una entrada sysfs es una partición; protege discos asociados a sistemas de archivos montados, device-mapper y swap activa. Calcula geometría GPT UEFI 512n/4Kn alineada a 1 MiB y respeta el tamaño raíz solicitado. Capacidades desconocidas no se aceptan. No particiona, formatea ni instala. |
-| ISO AMD x86_64 | Construida por CI | El workflow de Archiso terminó correctamente en el commit `7428279`; artefacto publicado. El arranque en VM y hardware real aún no está validado. Incluir binarios no equivale a ofrecer un escritorio funcional. |
+| ISO AMD x86_64 | Construida por CI | El workflow de Archiso construyó y publicó una ISO AMD x86_64 (artefacto de 1,04 GB, commit `c8ed125`). Se ha añadido una prueba UEFI automatizada con OVMF/QEMU que exige alcanzar el objetivo multiusuario de systemd; está pendiente de su primera ejecución correcta. El arranque en hardware real aún no está validado. Incluir binarios no equivale a ofrecer un escritorio funcional. |
 | HDR10 / VRR | Pendiente | Objetivos de diseño, todavía sin implementación ni pruebas funcionales de extremo a extremo. |
-| Pruebas automatizadas | Parcial | CI ejecuta formato, Clippy, tests, compilación release y smoke test del compositor anidado. La suite debe seguir ampliándose. |
+| Pruebas automatizadas | Parcial | CI exige ahora el `Cargo.lock` versionado con `--locked` para las comprobaciones Rust. El workflow ISO comprueba/actualiza el lockfile antes de construir y añade un arranque UEFI con OVMF/QEMU hasta el objetivo multiusuario. La prueba UEFI todavía debe superar su primera ejecución; la suite debe seguir ampliándose. |
 
 ### Qué funciona actualmente
 
@@ -43,7 +43,7 @@ Este seguimiento distingue lo implementado de lo que todavía está en desarroll
 
 ### Estado de CI
 
-Última validación completada para el commit `7428279c812f8717723a58e47a3f609ec268f7c2` (1 de enero de 2027): [workflow Rust](https://github.com/maligno1/Nova/actions/runs/53158030499) y [workflow ISO](https://github.com/maligno1/Nova/actions/runs/53158030539) terminaron correctamente. Pasaron formato, Clippy, tests, compilación release y smoke test del compositor anidado; la ISO AMD x86_64 también se construyó y publicó. Esto valida la compilación, no el arranque de la ISO ni el funcionamiento del escritorio en hardware. Consulta [GitHub Actions](https://github.com/maligno1/Nova/actions) para resultados posteriores.
+Última construcción ISO completada: commit `c8ed125140aa8230dc053ff1ae1754fdc6c9c379`, [workflow Rust](https://github.com/maligno1/Nova/actions/runs/53158921111) y [workflow ISO](https://github.com/maligno1/Nova/actions/runs/53158921140), ambos correctos. El artefacto publicado tiene SHA-256 `820806b3386b4c45029f15f83dfbf48facf3c3e901e24ef9af9f00d04875c998`. Después se versionó el `Cargo.lock` completo (`f4fc725`). En el commit actual se exige el lockfile en CI y se ha añadido una prueba de arranque UEFI con OVMF/QEMU; su resultado está pendiente. La compilación y publicación no sustituyen la validación del arranque en hardware AMD real ni prueban un escritorio completo. Consulta [GitHub Actions](https://github.com/maligno1/Nova/actions) para el estado actual.
 
 ## Principios
 
