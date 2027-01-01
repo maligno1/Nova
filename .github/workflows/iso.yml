@@ -66,8 +66,14 @@ jobs:
             echo "Expected exactly one ISO in out/, found ${#images[@]}" >&2
             exit 1
           fi
-          code="$(find /usr/share/OVMF /usr/share/edk2 -type f \\( -iname 'OVMF_CODE_4M.fd' -o -iname 'OVMF_CODE.fd' \\) -print -quit 2>/dev/null || true)"
-          vars_template="$(find /usr/share/OVMF /usr/share/edk2 -type f \\( -iname 'OVMF_VARS_4M.fd' -o -iname 'OVMF_VARS.fd' \\) -print -quit 2>/dev/null || true)"
+          code="$(find /usr/share/OVMF /usr/share/edk2 -type f -iname 'OVMF_CODE_4M.fd' -print -quit 2>/dev/null || true)"
+          vars_template="$(find /usr/share/OVMF /usr/share/edk2 -type f -iname 'OVMF_VARS_4M.fd' -print -quit 2>/dev/null || true)"
+          if [[ -z "${code}" ]]; then
+            code="$(find /usr/share/OVMF /usr/share/edk2 -type f -iname 'OVMF_CODE.fd' -print -quit 2>/dev/null || true)"
+          fi
+          if [[ -z "${vars_template}" ]]; then
+            vars_template="$(find /usr/share/OVMF /usr/share/edk2 -type f -iname 'OVMF_VARS.fd' -print -quit 2>/dev/null || true)"
+          fi
           if [[ -z "${code}" || -z "${vars_template}" ]]; then
             echo "OVMF firmware files were not found after installing ovmf." >&2
             exit 1
