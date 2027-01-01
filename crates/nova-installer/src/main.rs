@@ -6,7 +6,9 @@ use std::{
     process::ExitCode,
 };
 
-use nova_installer::{BlockDevice, InstallPlan, InstallTarget, MIN_EFI_BYTES, enumerate_block_devices};
+use nova_installer::{
+    BlockDevice, InstallPlan, InstallTarget, MIN_EFI_BYTES, enumerate_block_devices,
+};
 
 fn main() -> ExitCode {
     let args: Vec<_> = env::args_os().skip(1).collect();
@@ -47,7 +49,11 @@ fn print_inventory(devices: &[BlockDevice]) {
         let gib = device.size_bytes / 1_073_741_824;
         let tenths = (device.size_bytes % 1_073_741_824) * 10 / 1_073_741_824;
         let model = device.model.as_deref().unwrap_or("model unavailable");
-        let removable = if device.removable { "removable" } else { "fixed/unknown" };
+        let removable = if device.removable {
+            "removable"
+        } else {
+            "fixed/unknown"
+        };
         println!(
             "{}  {gib}.{tenths} GiB  {}  {}  {}",
             device.device_path.display(),
@@ -93,7 +99,10 @@ fn interactive_preview(devices: &[BlockDevice]) -> ExitCode {
     let device = &devices[index];
     println!();
     println!("Selected disk: {}", device.device_path.display());
-    println!("Model: {}", device.model.as_deref().unwrap_or("model unavailable"));
+    println!(
+        "Model: {}",
+        device.model.as_deref().unwrap_or("model unavailable")
+    );
     println!("Capacity: {} bytes", device.size_bytes);
     println!("The following layout is only a preview; nothing will be written.");
     preview_plan(devices, Some(device.device_path.clone()))
@@ -107,10 +116,7 @@ fn parse_selection(value: &str, device_count: usize) -> Option<usize> {
     Some(number - 1)
 }
 
-fn preview_plan(
-    devices: &[BlockDevice],
-    requested: Option<std::path::PathBuf>,
-) -> ExitCode {
+fn preview_plan(devices: &[BlockDevice], requested: Option<std::path::PathBuf>) -> ExitCode {
     let Some(path) = requested else {
         eprintln!("Missing device path. Usage: nova-installer --plan /dev/DEVICE");
         return ExitCode::from(2);
