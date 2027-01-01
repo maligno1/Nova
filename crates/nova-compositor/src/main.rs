@@ -326,6 +326,29 @@ impl NovaState {
         }
     }
 
+    fn focus_next_window(&mut self) {
+        let windows = self.space.elements().cloned().collect::<Vec<_>>();
+        if windows.is_empty() {
+            return;
+        }
+
+        let focused = self
+            .seat
+            .get_keyboard()
+            .and_then(|keyboard| keyboard.current_focus());
+        let current_index = focused.as_ref().and_then(|surface| {
+            windows.iter().position(|window| {
+                window
+                    .toplevel()
+                    .is_some_and(|toplevel| toplevel.wl_surface() == surface)
+            })
+        });
+        let next_index = current_index.map_or(0, |index| (index + 1) % windows.len());
+        if let Some(toplevel) = windows[next_index].toplevel() {
+            self.focus_window(toplevel.wl_surface().clone(), SERIAL_COUNTER.next_serial());
+            tracing::info!(index = next_index, "NOVA: switched keyboard focus with Alt+Tab");
+        }
+    }
     fn close_focused_window(&self) {
         let Some(keyboard) = self.seat.get_keyboard() else {
             return;
@@ -429,10 +452,13 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                 // Smithay's Winit backend converts evdev KEY_F4 (62) to XKB keycode 70
                 // by adding the standard 8 offset. Keep this shortcut compositor-owned.
                 if key_state == smithay::backend::input::KeyState::Pressed
-                    && key_code == 70u32.into()
                     && keyboard.modifier_state().alt
                 {
-                    state.close_focused_window();
+                    match u32::from(key_code) {
+                        70 => state.close_focused_window(),
+                        23 => state.focus_next_window(),
+                        _ => {}
+                    }
                 }
             }
             WinitEvent::Input(InputEvent::PointerMotion { event }) => {
