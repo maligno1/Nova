@@ -18,7 +18,7 @@ NOVA OS is an Arch Linux-based distribution with an original desktop environment
 The initial workspace currently contains (implementation status is intentionally distinguished from production readiness):
 
 - `nova-core` — shared session, GPU, display-mode and output-capability types.
-- `nova-compositor` — experimental Smithay nested Wayland compositor using Winit/GLES for development; native DRM/KMS output, pointer routing and production session integration remain pending.
+- `nova-compositor` — experimental Smithay nested Wayland compositor using Winit/GLES for development; native DRM/KMS output, complete multi-window focus/stacking and production session integration remain pending; basic pointer motion/click forwarding is available in the nested prototype.
 - `nova-session` — separate session launcher that starts the compositor as a child process.
 - `nova-doctor` — read-only AMD GPU, DRM connector and Vulkan diagnostics for hardware bring-up.
 
