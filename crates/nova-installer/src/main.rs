@@ -54,13 +54,17 @@ fn print_inventory(devices: &[BlockDevice]) {
         } else {
             "fixed/unknown"
         };
+        let sector = if device.logical_sector_size == 0 {
+            "unknown".to_owned()
+        } else {
+            format!("{} B", device.logical_sector_size)
+        };
         println!(
-            "{}  {gib}.{tenths} GiB  {}  {}  {}  {} B logical",
+            "{}  {gib}.{tenths} GiB  {}  {}  {}  logical sector: {sector}",
             device.device_path.display(),
             model,
             removable,
-            device.name,
-            device.logical_sector_size
+            device.name
         );
     }
 }
