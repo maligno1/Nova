@@ -31,7 +31,7 @@ Shell surfaces should use Wayland layer-shell where supported, with a documented
 
 1. Pin Smithay 0.7.1 and document enabled Cargo features.
 2. Bring up a nested Wayland compositor and verify it creates a socket and accepts a test client.
-3. Add xdg-shell toplevel lifecycle, focus and keyboard/pointer input. Basic nested toplevel registration, pointer motion and click forwarding now exist; full focus/stacking and a real test-client interaction test remain.
+3. Add xdg-shell toplevel lifecycle, focus and keyboard/pointer input. Basic nested toplevel registration/unmapping on destroy, pointer motion and click forwarding now exist; full focus/stacking and a real test-client interaction test remain.
 4. Add NOVA shell surfaces and application launching.
 5. Add DRM/udev backend and session management.
 6. Package the compositor, shell and session into Archiso.
