@@ -195,15 +195,11 @@ fn preview_plan(devices: &[BlockDevice], requested: Option<std::path::PathBuf>) 
     };
     println!(
         "EFI System Partition: LBA {}..{} ({} bytes)",
-        layout.efi.start_lba,
-        layout.efi.end_lba,
-        efi_size_bytes
+        layout.efi.start_lba, layout.efi.end_lba, efi_size_bytes
     );
     println!(
         "NOVA root partition: LBA {}..{} ({} bytes)",
-        layout.root.start_lba,
-        layout.root.end_lba,
-        root_size_bytes
+        layout.root.start_lba, layout.root.end_lba, root_size_bytes
     );
     println!("Backup GPT metadata: reserved according to logical sector size");
     println!();
