@@ -121,12 +121,13 @@ impl XdgShellHandler for NovaState {
     }
 
     fn toplevel_destroyed(&mut self, surface: ToplevelSurface) {
-        if let Some(window) = self
+        let window = self
             .space
             .elements()
             .find(|window| window.toplevel().unwrap().wl_surface() == surface.wl_surface())
-            .cloned()
-        {
+            .cloned();
+
+        if let Some(window) = window {
             self.space.unmap_elem(&window);
             tracing::info!("NOVA: Wayland toplevel unmapped");
         }
