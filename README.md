@@ -1,57 +1,65 @@
 # NOVA OS
 
-NOVA OS is an AMD x86-64 Linux distribution built around an original desktop environment written in Rust.
+NOVA OS es una distribución Linux para AMD x86-64, construida alrededor de un entorno de escritorio propio escrito en Rust.
 
-The long-term goal is a Wayland-native desktop with a first-party compositor and shell, HDR10 and VRR support, and a complete installable ISO based on Arch Linux.
+El objetivo a largo plazo es ofrecer un escritorio nativo de Wayland, con compositor y shell propios, compatibilidad con HDR10 y VRR, y una ISO completa e instalable basada en Arch Linux.
 
-> **Status:** Experimental engineering prototype. The Rust workspace includes a Smithay/Winit nested Wayland compositor. CI creates a real xdg-shell toplevel, attaches a shared-memory buffer, injects host pointer and keyboard events and checks client/toplevel teardown; the Xvfb test skips the final EGL host-window swap. It now renders mapped windows through Smithay Space (including their positions and stacking order), offsets newly opened windows and raises/focuses a window when clicked. It is not yet a complete desktop: full window lifecycle/stacking, the NOVA shell, native DRM/KMS session, and live-ISO integration remain in development; basic nested pointer motion and click forwarding are implemented. No HDR/VRR or complete installation support is claimed. The `nova-installer` crate currently provides a read-only inventory of whole block devices; it cannot partition, format, mount, or install the operating system.
+> **Estado:** prototipo experimental de ingeniería. El espacio de trabajo Rust incluye un compositor Wayland anidado basado en Smithay/Winit. CI crea una ventana xdg-shell real, adjunta un búfer de memoria compartida, inyecta eventos del teclado y del puntero del sistema anfitrión y comprueba el cierre de clientes y ventanas. La prueba con Xvfb omite el intercambio final de la ventana EGL del sistema anfitrión. Actualmente renderiza las ventanas mapeadas mediante Smithay Space, incluidas sus posiciones y el orden de apilamiento; desplaza las nuevas ventanas y eleva/enfoca una ventana al hacer clic sobre ella. Todavía no es un escritorio completo: siguen en desarrollo el ciclo de vida completo de las ventanas, el shell de NOVA, la sesión DRM/KMS nativa y la integración con la ISO live. Ya están implementados el movimiento básico del puntero y el envío de clics en el compositor anidado. No se declara compatibilidad funcional con HDR/VRR ni una instalación completa. El crate `nova-installer` solo ofrece actualmente un inventario de dispositivos de bloques en modo de solo lectura; todavía no puede particionar, formatear, montar ni instalar el sistema operativo.
 
-## Principles
+## Principios
 
-- First-party desktop components written in Rust.
-- Wayland-native architecture; no KDE Plasma or GNOME dependency.
-- AMD graphics as the initial hardware target.
-- HDR10, color management and VRR/FreeSync as engineering goals, not advertised features until validated end-to-end.
-- Reproducible builds, documented decisions and hardware-based validation.
-- Spanish as the initial project language.
+- Componentes del escritorio propios, escritos en Rust.
+- Arquitectura nativa de Wayland, sin depender de KDE Plasma ni GNOME.
+- Gráficos AMD como plataforma de hardware inicial.
+- HDR10, gestión del color y VRR/FreeSync son objetivos de ingeniería; no se anuncian como funciones compatibles hasta validarlas de extremo a extremo.
+- Compilaciones reproducibles, decisiones documentadas y validación en hardware real.
+- Español como idioma inicial del proyecto.
 
-## Initial platform
+## Plataforma inicial
 
-- Base: Arch Linux / Archiso
-- Architecture: x86_64, AMD-focused
-- Graphics: Linux kernel, AMDGPU, Mesa, RADV and Vulkan
-- Display protocol: Wayland
-- Compositor foundation: Smithay 0.7.1 (nested prototype)
-- Audio: PipeWire
-- Boot: UEFI with systemd-boot
-- Installer: early read-only disk inventory prototype; destructive installation workflow is not implemented
+- Base: Arch Linux / Archiso.
+- Arquitectura: x86_64, orientada a AMD.
+- Gráficos: kernel Linux, AMDGPU, Mesa, RADV y Vulkan.
+- Protocolo de pantalla: Wayland.
+- Base del compositor: Smithay 0.7.1 (prototipo anidado).
+- Audio: PipeWire.
+- Arranque: UEFI con systemd-boot.
+- Instalador: prototipo inicial de inventario de discos en modo de solo lectura; el flujo de instalación y sus operaciones destructivas aún no están implementados.
 
-## Repository map
+## Estructura del repositorio
 
-- `crates/nova-core` — shared platform and session types
-- `crates/nova-compositor` — experimental Smithay/Winit nested Wayland compositor
-- `crates/nova-session` — minimal separate compositor session launcher
-- `crates/nova-doctor` — read-only AMD, DRM connector and Vulkan diagnostics
-- `crates/nova-installer` — read-only whole-block-device inventory prototype
-- `profiles/nova` — AMD x86_64 Archiso live profile
-- `scripts/build-iso.sh` — local ISO build entry point
-- `docs/desktop/implementation-plan.md` — first graphical prototype plan and acceptance criteria
-- `docs/architecture.md` — component boundaries
-- `docs/roadmap.md` — implementation phases
-- `docs/graphics.md` — AMD, Wayland, HDR and VRR strategy
-- `docs/decisions` — recorded technical decisions
-- `docs/testing/iso-validation.md` — live-image validation procedure
+- `crates/nova-core`: tipos compartidos de plataforma y sesión.
+- `crates/nova-compositor`: compositor Wayland anidado experimental basado en Smithay/Winit.
+- `crates/nova-session`: lanzador independiente y mínimo de la sesión del compositor.
+- `crates/nova-doctor`: diagnóstico de solo lectura de AMD, conectores DRM y Vulkan.
+- `crates/nova-installer`: prototipo de inventario de dispositivos de bloques completos en modo de solo lectura.
+- `profiles/nova`: perfil Archiso live para AMD x86_64.
+- `scripts/build-iso.sh`: script para construir la ISO localmente.
+- `docs/desktop/implementation-plan.md`: plan del primer prototipo gráfico y criterios de aceptación.
+- `docs/architecture.md`: límites y responsabilidades de los componentes.
+- `docs/roadmap.md`: fases de implementación.
+- `docs/graphics.md`: estrategia para AMD, Wayland, HDR y VRR.
+- `docs/decisions`: decisiones técnicas registradas.
+- `docs/testing/iso-validation.md`: procedimiento de validación de la imagen live.
 
-## Build
+## Compilación
 
-On an Arch Linux build host with `archiso` and Rust/Cargo installed:
+En un equipo de compilación con Arch Linux, `archiso` y Rust/Cargo instalados, ejecuta:
 
 ```bash
 sudo bash scripts/build-iso.sh
 ```
 
-Run `cargo run --release -p nova-doctor` on an Arch-based system for read-only hardware diagnostics. GitHub Actions checks Rust formatting, Clippy, tests and release compilation. The ISO workflow is manually dispatched and publishes a short-lived engineering artifact. Every ISO must be boot-tested before it is treated as usable.
+Para ejecutar el diagnóstico de hardware en modo de solo lectura desde un sistema basado en Arch, utiliza:
 
-## Development policy
+```bash
+cargo run --release -p nova-doctor
+```
 
-Do not describe a feature as supported until its behavior has been tested. Record the exact commit, ISO SHA-256, kernel, Mesa version, GPU PCI ID, display model and test logs for hardware validation. Never run an installer against a real disk until destructive actions, partition review and recovery have been tested.
+GitHub Actions comprueba el formato del código Rust, Clippy, las pruebas y la compilación optimizada. El flujo de compilación de la ISO se puede iniciar manualmente y publica un artefacto experimental temporal. Cada ISO debe probarse arrancándola antes de considerarla utilizable.
+
+## Política de desarrollo
+
+No describir ninguna función como compatible hasta que su comportamiento haya sido probado. Para validar el hardware, registrar el commit exacto, el SHA-256 de la ISO, la versión del kernel y de Mesa, el identificador PCI de la GPU, el modelo de pantalla y los registros de las pruebas.
+
+Nunca ejecutar el instalador contra un disco real hasta haber probado las operaciones destructivas, la revisión del particionado y los procedimientos de recuperación en un entorno seguro.
