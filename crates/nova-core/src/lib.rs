@@ -1,3 +1,5 @@
+pub mod desktop;
+
 //! Shared types and configuration for NOVA OS.
 
 /// GPU vendors supported by the initial NOVA release.
