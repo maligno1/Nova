@@ -4,7 +4,7 @@ set -Eeuo pipefail
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 COMPOSITOR="${1:-${ROOT_DIR}/target/release/nova-compositor}"
 RUNTIME_DIR="$(mktemp -d)"
-XVFB_DISPLAY="${NOVA_XVFB_DISPLAY:-:99}"
+XVFB_DISPLAY_FILE="${RUNTIME_DIR}/xvfb-display"
 LOG_FILE="${RUNTIME_DIR}/compositor.log"
 INFO_FILE="${RUNTIME_DIR}/wayland-info.txt"
 COMPOSITOR_PID=""
@@ -39,18 +39,29 @@ done
 
 chmod 700 "${RUNTIME_DIR}"
 export XDG_RUNTIME_DIR="${RUNTIME_DIR}"
-export DISPLAY="${XVFB_DISPLAY}"
 export LIBGL_ALWAYS_SOFTWARE=1
 
-Xvfb "${XVFB_DISPLAY}" -screen 0 1280x800x24 -nolisten tcp >"${RUNTIME_DIR}/xvfb.log" 2>&1 &
+Xvfb -displayfd 3 -screen 0 1280x800x24 -nolisten tcp >"${RUNTIME_DIR}/xvfb.log" 2>&1 3>"${XVFB_DISPLAY_FILE}" &
 XVFB_PID=$!
 
-for _ in $(seq 1 50); do
-    if [[ -S /tmp/.X11-unix/X${XVFB_DISPLAY#:} ]]; then
+for _ in $(seq 1 100); do
+    if [[ -s "${XVFB_DISPLAY_FILE}" ]]; then
         break
+    fi
+    if ! kill -0 "${XVFB_PID}" 2>/dev/null; then
+        echo "Xvfb exited before publishing its display number." >&2
+        cat "${RUNTIME_DIR}/xvfb.log" >&2
+        exit 1
     fi
     sleep 0.1
 done
+if [[ ! -s "${XVFB_DISPLAY_FILE}" ]]; then
+    echo "Xvfb did not become ready in time." >&2
+    cat "${RUNTIME_DIR}/xvfb.log" >&2
+    exit 1
+fi
+XVFB_DISPLAY="$(cat "${XVFB_DISPLAY_FILE}")"
+export DISPLAY=":${XVFB_DISPLAY}"
 
 export NOVA_WAYLAND_SOCKET="wayland-nova"
 "${COMPOSITOR}" >"${LOG_FILE}" 2>&1 &
