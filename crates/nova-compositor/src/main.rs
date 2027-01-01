@@ -205,6 +205,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     run_nested()
 }
 
+#[allow(clippy::too_many_lines)] // Keep the experimental Winit lifecycle visible in one place.
 fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
     let mut display: Display<NovaState> = Display::new()?;
     let dh = display.handle();
@@ -271,10 +272,10 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
             WinitEvent::Input(InputEvent::PointerButton { event }) => {
                 let serial = SERIAL_COUNTER.next_serial();
                 let state_button = wl_pointer::ButtonState::from(event.state());
-                if state_button == wl_pointer::ButtonState::Pressed {
-                    if let Some(surface) = state.pointer.current_focus() {
-                        keyboard.set_focus(&mut state, Some(surface), serial);
-                    }
+                if state_button == wl_pointer::ButtonState::Pressed
+                    && let Some(surface) = state.pointer.current_focus()
+                {
+                    keyboard.set_focus(&mut state, Some(surface), serial);
                 }
                 let pointer = state.pointer.clone();
                 pointer.button(
