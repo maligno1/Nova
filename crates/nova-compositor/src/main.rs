@@ -21,7 +21,10 @@ use smithay::{
         winit::{self, WinitEvent},
     },
     delegate_compositor, delegate_data_device, delegate_seat, delegate_shm, delegate_xdg_shell,
-    input::{Seat, SeatHandler, SeatState, keyboard::{FilterResult, XkbConfig}},
+    input::{
+        Seat, SeatHandler, SeatState,
+        keyboard::{FilterResult, XkbConfig},
+    },
     reexports::wayland_server::{Display, protocol::wl_seat},
     utils::{Rectangle, Transform},
     wayland::{
