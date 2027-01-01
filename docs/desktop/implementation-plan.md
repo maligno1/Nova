@@ -39,7 +39,7 @@ Shell surfaces should use Wayland layer-shell where supported, with a documented
 
 ## Acceptance criteria
 
-Current verified baseline: CI builds the compositor, starts it under Xvfb/software rendering, checks required globals, then runs a real C Wayland client through xdg-shell configure, wl_shm buffer attach/commit and disconnect. The Xvfb test sets NOVA_TEST_SKIP_SWAP=1 because this runner's EGL/X11 swap path returns EGL_BAD_SURFACE; the renderer still binds and renders, but CI does not verify presentation to the host window. Keyboard/pointer delivery and real hardware output remain unverified.\n\nA prototype is only called functionally interactive when:
+Current verified baseline: CI builds the compositor, starts it under Xvfb/software rendering, checks required globals, then runs a real C Wayland client through xdg-shell configure, wl_shm buffer attach/commit and disconnect. The Xvfb test sets NOVA_TEST_SKIP_SWAP=1 because this runner's EGL/X11 swap path returns EGL_BAD_SURFACE; the renderer still binds and renders, but CI does not verify presentation to the host window. Pointer click delivery is verified with xdotool; keyboard delivery and real hardware output remain unverified.\n\nA prototype is only called functionally interactive when:
 - It starts without panic and reports the selected backend.
 - A Wayland client can connect, create a toplevel and display a window.
 - Keyboard and pointer input reach the correctly focused client.
