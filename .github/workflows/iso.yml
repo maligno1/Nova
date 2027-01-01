@@ -2,6 +2,14 @@ name: Build NOVA ISO
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/iso.yml"
+      - "profiles/nova/**"
+      - "crates/nova-doctor/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
 
 permissions:
   contents: read
@@ -33,7 +41,7 @@ jobs:
             '
       - uses: actions/upload-artifact@v4
         with:
-          name: nova-iso-engineering-build
+          name: nova-0.1-preview-amd-x86_64
           path: out/*
           if-no-files-found: error
           retention-days: 30
