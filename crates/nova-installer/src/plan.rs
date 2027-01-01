@@ -272,7 +272,9 @@ mod tests {
     #[test]
     fn rejects_disk_that_cannot_fit_gpt_metadata_and_partitions() {
         let mut plan = valid_plan();
-        plan.target.size_bytes = MIN_EFI_BYTES + MIN_ROOT_BYTES;
+        plan.target.size_bytes = MIN_EFI_BYTES + MIN_ROOT_BYTES + GPT_ALIGNMENT_BYTES;
+        plan.efi_bytes = MIN_EFI_BYTES;
+        plan.root_bytes = MIN_ROOT_BYTES;
         assert_eq!(plan.gpt_layout(), Err(PlanError::DiskTooSmallForGpt));
     }
 
@@ -314,7 +316,7 @@ mod tests {
     #[test]
     fn rejects_partition_sizes_larger_than_disk() {
         let mut plan = valid_plan();
-        plan.target.size_bytes = MIN_EFI_BYTES + MIN_ROOT_BYTES - 1;
+        plan.target.size_bytes = MIN_EFI_BYTES + MIN_ROOT_BYTES - 512;
         plan.efi_bytes = MIN_EFI_BYTES;
         plan.root_bytes = MIN_ROOT_BYTES;
         assert_eq!(plan.validate(), Err(PlanError::PartitionsExceedDisk));
