@@ -8,7 +8,7 @@ use std::{os::unix::io::OwnedFd, sync::Arc, time::Instant};
 
 use smithay::{
     backend::{
-        input::{Event, InputEvent, KeyboardKeyEvent, PointerButtonEvent, PointerMotionEvent},
+        input::{AbsolutePositionEvent, Event, InputEvent, KeyboardKeyEvent, PointerButtonEvent, PointerMotionEvent},
         renderer::{
             Color32F, Frame, Renderer,
             element::{
@@ -28,7 +28,7 @@ use smithay::{
         pointer::{ButtonEvent, MotionEvent, PointerHandle},
     },
     reexports::wayland_server::{Display, protocol::wl_seat},
-    utils::{Logical, Point, Rectangle, SERIAL_COUNTER, Transform},
+    utils::{Logical, Point, Rectangle, SERIAL_COUNTER, Size, Transform},
     wayland::{
         buffer::BufferHandler,
         compositor::{
@@ -280,6 +280,37 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                     y = location.y,
                     surface_under_pointer = under.is_some(),
                     "NOVA: pointer motion received"
+                );
+                let pointer = state.pointer.clone();
+                pointer.motion(
+                    &mut state,
+                    under,
+                    &MotionEvent {
+                        location,
+                        serial: SERIAL_COUNTER.next_serial(),
+                        time: Event::<winit::WinitInput>::time_msec(&event),
+                    },
+                );
+                pointer.frame(&mut state);
+            }
+            WinitEvent::Input(InputEvent::PointerMotionAbsolute { event }) => {
+                let window_size = backend.window_size();
+                let scale = backend.scale_factor();
+                let logical_size = Size::<f64, Logical>::new(
+                    f64::from(window_size.w) / scale,
+                    f64::from(window_size.h) / scale,
+                )
+                .to_i32_round();
+                let location = AbsolutePositionEvent::<winit::WinitInput>::position_transformed(
+                    &event,
+                    logical_size,
+                );
+                let under = state.surface_under(location);
+                tracing::info!(
+                    x = location.x,
+                    y = location.y,
+                    surface_under_pointer = under.is_some(),
+                    "NOVA: absolute pointer motion received"
                 );
                 let pointer = state.pointer.clone();
                 pointer.motion(
