@@ -40,11 +40,13 @@ pub struct PartitionRange {
 
 impl PartitionRange {
     /// Number of logical sectors in this partition.
+    #[must_use]
     pub fn sectors(self) -> u64 {
         self.end_lba - self.start_lba
     }
 
     /// Partition capacity in bytes.
+    #[must_use]
     pub fn size_bytes(self, logical_sector_size: u32) -> u64 {
         self.sectors() * u64::from(logical_sector_size)
     }
@@ -99,6 +101,9 @@ impl InstallPlan {
     ///
     /// The first partition begins at the 1 MiB boundary. GPT backup metadata
     /// remains reserved according to the logical sector size.
+    ///
+    /// # Errors
+    /// Returns a `PlanError` if the disk geometry or requested layout is invalid.
     pub fn gpt_layout(&self) -> Result<GptLayout, PlanError> {
         self.validate()?;
         let sector = u64::from(self.target.logical_sector_size);
