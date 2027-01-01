@@ -34,12 +34,30 @@ impl Application {
     }
 
     fn matches(&self, query: &str) -> bool {
-        let query = query.trim().to_lowercase();
+        let query = normalize_search_text(query);
         query.is_empty()
-            || self.name.to_lowercase().contains(&query)
-            || self.description.to_lowercase().contains(&query)
-            || self.id.to_lowercase().contains(&query)
+            || normalize_search_text(&self.name).contains(&query)
+            || normalize_search_text(&self.description).contains(&query)
+            || normalize_search_text(&self.id).contains(&query)
     }
+}
+
+/// Normalize text for accent-insensitive launcher matching.
+fn normalize_search_text(value: &str) -> String {
+    value
+        .trim()
+        .chars()
+        .flat_map(char::to_lowercase)
+        .map(|character| match character {
+            'á' | 'à' | 'ä' | 'â' => 'a',
+            'é' | 'è' | 'ë' | 'ê' => 'e',
+            'í' | 'ì' | 'ï' | 'î' => 'i',
+            'ó' | 'ò' | 'ö' | 'ô' => 'o',
+            'ú' | 'ù' | 'ü' | 'û' => 'u',
+            'ñ' => 'n',
+            other => other,
+        })
+        .collect()
 }
 
 /// State shared by the panel, launcher, and workspace switcher.
@@ -222,6 +240,18 @@ mod tests {
         assert_eq!(state.launcher_results()[0].name, "Archivos");
         state.set_launcher_query("no existe");
         assert_eq!(state.launcher_results().len(), 0);
+    }
+
+    #[test]
+    fn launcher_search_ignores_spanish_accents_and_case() {
+        let mut state = desktop();
+        state.open_launcher();
+        state.set_launcher_query("CONFIGURACION");
+        assert_eq!(state.launcher_results().len(), 1);
+        assert_eq!(state.launcher_results()[0].id, "org.nova.settings");
+        state.set_launcher_query("consola");
+        assert_eq!(state.launcher_results().len(), 1);
+        assert_eq!(state.launcher_results()[0].id, "org.nova.terminal");
     }
 
     #[test]
