@@ -18,15 +18,15 @@ jobs:
         with:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
-      - name: Resolve workspace dependencies
-        run: cargo generate-lockfile
+      - name: Verify committed workspace lockfile
+        run: cargo metadata --locked --format-version 1 >/dev/null
       - name: Check formatting
         run: cargo fmt --all -- --check
       - name: Run Clippy
-        run: cargo clippy --workspace --all-targets -- -D warnings
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
       - name: Run tests
-        run: cargo test --workspace
+        run: cargo test --locked --workspace
       - name: Check release build
-        run: cargo build --workspace --release
+        run: cargo build --locked --workspace --release
       - name: Smoke-test nested Wayland compositor
         run: bash scripts/test-compositor.sh
