@@ -253,7 +253,7 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
     let mut first_frame_rendered = false;
     let skip_swap = std::env::var_os("NOVA_TEST_SKIP_SWAP").is_some();
 
-    tracing::info!(socket = %socket_name, "NOVA nested compositor started");
+    tracing::info!(socket = %socket_name, runtime_dir = ?std::env::var_os("XDG_RUNTIME_DIR"), "NOVA nested compositor started");
     tracing::info!(
         "Connect a Wayland client with WAYLAND_DISPLAY={}",
         socket_name
