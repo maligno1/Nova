@@ -7,6 +7,7 @@ This roadmap is staged to reduce risk. Dates are intentionally omitted until the
 - [x] Establish project definition and architecture.
 - [x] Record AMD-first platform decisions.
 - [x] Create initial Rust workspace and shared core types.
+- [x] Add a read-only Rust hardware diagnostic utility for AMD/DRM/Vulkan.
 - [x] Add CI for Rust formatting, Clippy, tests and release compilation.
 - [x] Add Archiso build script and GitHub Actions workflow.
 - [ ] Select and publish project license.
