@@ -64,7 +64,7 @@ fn print_inventory(devices: &[BlockDevice]) {
             format!("{} B", device.logical_sector_size)
         };
         let mount_status = if device.mounted {
-            "MOUNTED — PROTECTED"
+            "IN USE — PROTECTED"
         } else {
             "not mounted"
         };
@@ -144,7 +144,7 @@ fn preview_plan(devices: &[BlockDevice], requested: Option<std::path::PathBuf>) 
     };
     if device.mounted {
         eprintln!(
-            "Refusing to plan installation: {} backs a mounted filesystem and is protected.",
+            "Refusing to plan installation: {} backs a mounted filesystem or active swap and is protected.",
             device.device_path.display()
         );
         return ExitCode::FAILURE;
