@@ -26,7 +26,7 @@ use smithay::{
         keyboard::{FilterResult, XkbConfig},
     },
     reexports::wayland_server::{Display, protocol::wl_seat},
-    utils::{Rectangle, Transform},
+    utils::{Rectangle, Transform, SERIAL_COUNTER},
     wayland::{
         buffer::BufferHandler,
         compositor::{
@@ -85,7 +85,17 @@ impl XdgShellHandler for NovaState {
             state.states.set(xdg_toplevel::State::Activated);
         });
         surface.send_configure();
-        tracing::info!("NOVA: new Wayland toplevel");
+
+        // Give the newly mapped toplevel keyboard focus. Pointer hit-testing
+        // and multi-window stacking are implemented in a later milestone.
+        if let Some(keyboard) = self.seat.get_keyboard() {
+            keyboard.set_focus(
+                self,
+                Some(surface.wl_surface().clone()),
+                SERIAL_COUNTER.next_serial(),
+            );
+        }
+        tracing::info!("NOVA: new Wayland toplevel focused");
     }
 
     fn new_popup(&mut self, _surface: PopupSurface, _positioner: PositionerState) {}
