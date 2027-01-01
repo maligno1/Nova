@@ -164,7 +164,10 @@ fn preview_plan(devices: &[BlockDevice], requested: Option<std::path::PathBuf>) 
             return ExitCode::FAILURE;
         }
     };
-    println!("Logical sector size: {} bytes", plan.target.logical_sector_size);
+    println!(
+        "Logical sector size: {} bytes",
+        plan.target.logical_sector_size
+    );
     println!("GPT alignment: 1 MiB");
     println!(
         "EFI System Partition: LBA {}..{} ({} bytes)",
