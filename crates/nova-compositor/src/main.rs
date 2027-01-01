@@ -21,7 +21,7 @@ use smithay::{
         winit::{self, WinitEvent},
     },
     delegate_compositor, delegate_data_device, delegate_seat, delegate_shm, delegate_xdg_shell,
-    input::{Seat, SeatHandler, SeatState, keyboard::FilterResult},
+    input::{Seat, SeatHandler, SeatState, keyboard::{FilterResult, XkbConfig}},
     reexports::wayland_server::{Display, protocol::wl_seat},
     utils::{Rectangle, Transform},
     wayland::{
@@ -192,7 +192,7 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
     let listener = ListeningSocket::bind(socket_name.as_str())?;
     let mut clients = Vec::new();
     let (mut backend, mut winit) = winit::init::<GlesRenderer>()?;
-    let keyboard = state.seat.add_keyboard(Default::default(), 200, 200)?;
+    let keyboard = state.seat.add_keyboard(XkbConfig::default(), 200, 200)?;
     let start_time = Instant::now();
 
     tracing::info!(socket = %socket_name, "NOVA nested compositor started");
@@ -213,7 +213,6 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                     |_, _, _| FilterResult::Forward,
                 );
             }
-            WinitEvent::Input(_) | WinitEvent::Resized { .. } => {}
             _ => {}
         });
 
@@ -244,12 +243,13 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
             let mut frame = renderer.render(&mut framebuffer, size, Transform::Flipped180)?;
             frame.clear(Color32F::new(0.025, 0.035, 0.065, 1.0), &[damage])?;
             draw_render_elements(&mut frame, 1.0, &elements, &[damage])?;
-            frame.finish()?;
+            let sync_point = frame.finish()?;
+            renderer.wait(&sync_point)?;
 
             for surface in state.xdg_shell_state.toplevel_surfaces() {
                 send_frame_callbacks(
                     surface.wl_surface(),
-                    start_time.elapsed().as_millis() as u32,
+                    u32::try_from(start_time.elapsed().as_millis()).unwrap_or(u32::MAX),
                 );
             }
 
