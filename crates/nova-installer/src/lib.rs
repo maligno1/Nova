@@ -1,7 +1,7 @@
 //! Read-only block-device inventory and safe planning for the NOVA installer.
 
 pub mod plan;
-pub use plan::{GptLayout, InstallPlan, InstallTarget, PartitionRange, PlanError, GPT_ALIGNMENT_LBAS, MIN_EFI_BYTES, MIN_ROOT_BYTES};
+pub use plan::{GptLayout, InstallPlan, InstallTarget, PartitionRange, PlanError, GPT_ALIGNMENT_BYTES, MIN_EFI_BYTES, MIN_ROOT_BYTES};
 
 // This module deliberately does not open block devices for writing and does
 // not execute partitioning, formatting, or mount commands.
@@ -20,6 +20,8 @@ pub struct BlockDevice {
     pub device_path: PathBuf,
     /// Capacity in bytes, derived from sysfs 512-byte sectors.
     pub size_bytes: u64,
+    /// Logical sector size in bytes (512 or 4096); zero means unknown.
+    pub logical_sector_size: u32,
     /// Human-readable model when the kernel exposes one.
     pub model: Option<String>,
     /// Whether the device reports itself as removable.
@@ -53,6 +55,9 @@ fn enumerate_from(root: &Path) -> io::Result<Vec<BlockDevice>> {
             .and_then(|value| value.parse::<u64>().ok())
             .and_then(sectors_to_bytes)
             .unwrap_or(0);
+        let logical_sector_size = read_trimmed(sysfs.join("queue/logical_block_size"))
+            .and_then(|value| value.parse::<u32>().ok())
+            .unwrap_or(0);
         let removable = read_trimmed(sysfs.join("removable")).is_some_and(|value| value == "1");
         let model = read_trimmed(sysfs.join("device/model")).filter(|value| !value.is_empty());
 
@@ -60,6 +65,7 @@ fn enumerate_from(root: &Path) -> io::Result<Vec<BlockDevice>> {
             device_path: PathBuf::from("/dev").join(&name),
             name,
             size_bytes,
+            logical_sector_size,
             model,
             removable,
         });
@@ -106,8 +112,10 @@ mod tests {
         let disk = temp.join("sda");
         let partition = temp.join("sda1");
         fs::create_dir_all(disk.join("device")).expect("create disk");
+        fs::create_dir_all(disk.join("queue")).expect("create queue");
         fs::create_dir_all(&partition).expect("create partition");
         fs::write(disk.join("size"), "2097152").expect("write size");
+        fs::write(disk.join("queue/logical_block_size"), "512").expect("write logical sector size");
         fs::write(disk.join("removable"), "0").expect("write removable");
         fs::write(disk.join("device/model"), "NOVA Test Disk\n").expect("write model");
         fs::write(partition.join("partition"), "1").expect("mark partition");
@@ -117,6 +125,7 @@ mod tests {
         assert_eq!(devices.len(), 1);
         assert_eq!(devices[0].name, "sda");
         assert_eq!(devices[0].size_bytes, 1_073_741_824);
+        assert_eq!(devices[0].logical_sector_size, 512);
         assert_eq!(devices[0].model.as_deref(), Some("NOVA Test Disk"));
         assert!(!devices[0].removable);
         fs::remove_dir_all(temp).expect("remove temporary directory");
@@ -132,9 +141,12 @@ mod tests {
     fn reports_unknown_capacity_as_zero_without_panicking() {
         let temp = tempfile_dir();
         let disk = temp.join("vda");
-        fs::create_dir_all(&disk).expect("create disk");
+        fs::create_dir_all(disk.join("queue")).expect("create disk and queue");
+        fs::write(disk.join("size"), "2097152").expect("write size");
+        fs::write(disk.join("queue/logical_block_size"), "4096").expect("write logical sector size");
         let devices = enumerate_from(Path::new(&temp)).expect("enumerate");
-        assert_eq!(devices[0].size_bytes, 0);
+        assert_eq!(devices[0].size_bytes, 1_073_741_824);
+        assert_eq!(devices[0].logical_sector_size, 4096);
         fs::remove_dir_all(temp).expect("remove temporary directory");
     }
 
