@@ -498,3 +498,23 @@ delegate_compositor!(NovaState);
 delegate_shm!(NovaState);
 delegate_seat!(NovaState);
 delegate_data_device!(NovaState);
+
+#[cfg(test)]
+mod tests {
+    use super::axis_v120;
+
+    #[test]
+    fn high_resolution_axis_values_are_rounded() {
+        assert_eq!(axis_v120(1.4), 1);
+        assert_eq!(axis_v120(1.5), 2);
+        assert_eq!(axis_v120(-1.5), -2);
+    }
+
+    #[test]
+    fn high_resolution_axis_values_are_clamped() {
+        assert_eq!(axis_v120(f64::MAX), i32::MAX);
+        assert_eq!(axis_v120(f64::MIN), i32::MIN);
+        assert_eq!(axis_v120(f64::INFINITY), i32::MAX);
+        assert_eq!(axis_v120(f64::NEG_INFINITY), i32::MIN);
+    }
+}
