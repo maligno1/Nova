@@ -356,8 +356,11 @@ mod tests {
         let disk = temp.join("sda");
         fs::create_dir_all(candidate.join("slaves")).expect("create slaves");
         fs::create_dir_all(&disk).expect("create disk");
-        std::os::unix::fs::symlink(temp.join("missing-device"), candidate.join("slaves/missing"))
-            .expect("create unresolved slave");
+        std::os::unix::fs::symlink(
+            temp.join("missing-device"),
+            candidate.join("slaves/missing"),
+        )
+        .expect("create unresolved slave");
         assert!(super::is_backed_by(
             &candidate,
             &disk,
