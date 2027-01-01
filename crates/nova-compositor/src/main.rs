@@ -280,9 +280,7 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                     &mut state,
                     &ButtonEvent {
                         button: event.button_code(),
-                        state: state_button
-                            .try_into()
-                            .expect("valid pointer button state"),
+                        state: state_button.try_into().expect("valid pointer button state"),
                         serial,
                         time: event.time_msec(),
                     },
