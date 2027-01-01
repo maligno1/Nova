@@ -1,0 +1,13 @@
+[package]
+name = "nova-doctor"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "nova-doctor"
+path = "src/main.rs"
+
+[lints]
+workspace = true
