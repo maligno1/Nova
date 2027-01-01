@@ -197,7 +197,8 @@ impl XdgShellHandler for NovaState {
 
         if let Some(window) = window {
             self.space.unmap_elem(&window);
-            self.managed_windows.retain(|managed| managed.window != window);
+            self.managed_windows
+                .retain(|managed| managed.window != window);
             tracing::info!("NOVA: Wayland toplevel unmapped");
         }
     }
@@ -297,8 +298,7 @@ impl NovaState {
             pointer_location.y - pointer_origin.y,
         ))
         .to_i32_round::<i32>();
-        let (size, location) =
-            resized_window_geometry(initial_size, window_origin, delta, edges);
+        let (size, location) = resized_window_geometry(initial_size, window_origin, delta, edges);
         surface.with_pending_state(|state| state.size = Some(size));
         surface.send_configure();
         self.space.map_element(window.clone(), location, false);
@@ -317,10 +317,8 @@ impl NovaState {
             pointer_location.y - pointer_origin.y,
         ))
         .to_i32_round::<i32>();
-        let target = Point::<i32, Logical>::from((
-            window_origin.x + delta.x,
-            window_origin.y + delta.y,
-        ));
+        let target =
+            Point::<i32, Logical>::from((window_origin.x + delta.x, window_origin.y + delta.y));
         self.space.map_element(window.clone(), target, false);
         self.update_managed_window_location(&window, target);
         tracing::info!(
@@ -358,11 +356,7 @@ impl NovaState {
         }
     }
 
-    fn update_managed_window_location(
-        &mut self,
-        window: &Window,
-        location: Point<i32, Logical>,
-    ) {
+    fn update_managed_window_location(&mut self, window: &Window, location: Point<i32, Logical>) {
         if let Some(managed) = self
             .managed_windows
             .iter_mut()
