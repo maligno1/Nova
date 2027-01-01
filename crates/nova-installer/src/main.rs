@@ -1,8 +1,12 @@
 //! Safe disk discovery and installation-plan preview for NOVA.
 
-use std::{env, process::ExitCode};
+use std::{
+    env,
+    io::{self, Write},
+    process::ExitCode,
+};
 
-use nova_installer::{InstallPlan, InstallTarget, MIN_EFI_BYTES, enumerate_block_devices};
+use nova_installer::{BlockDevice, InstallPlan, InstallTarget, MIN_EFI_BYTES, enumerate_block_devices};
 
 fn main() -> ExitCode {
     let args: Vec<_> = env::args_os().skip(1).collect();
@@ -17,11 +21,23 @@ fn main() -> ExitCode {
     if args.first().is_some_and(|arg| arg == "--plan") {
         return preview_plan(&devices, args.get(1).map(std::path::PathBuf::from));
     }
+    if args.first().is_some_and(|arg| arg == "--interactive") && args.len() == 1 {
+        return interactive_preview(&devices);
+    }
     if !args.is_empty() {
-        eprintln!("Usage: nova-installer [--plan /dev/DEVICE]");
+        eprintln!("Usage: nova-installer [--interactive | --plan /dev/DEVICE]");
         return ExitCode::from(2);
     }
 
+    print_inventory(&devices);
+    println!();
+    println!("Preview a proposed UEFI layout with: nova-installer --plan /dev/DEVICE");
+    println!("Start the guided, non-destructive preview with: nova-installer --interactive");
+    println!("Safety: discovery only. No disks were opened for writing or changed.");
+    ExitCode::SUCCESS
+}
+
+fn print_inventory(devices: &[BlockDevice]) {
     println!("NOVA Installer — disk discovery (read-only)");
     println!("============================================");
     if devices.is_empty() {
@@ -31,11 +47,7 @@ fn main() -> ExitCode {
         let gib = device.size_bytes / 1_073_741_824;
         let tenths = (device.size_bytes % 1_073_741_824) * 10 / 1_073_741_824;
         let model = device.model.as_deref().unwrap_or("model unavailable");
-        let removable = if device.removable {
-            "removable"
-        } else {
-            "fixed/unknown"
-        };
+        let removable = if device.removable { "removable" } else { "fixed/unknown" };
         println!(
             "{}  {gib}.{tenths} GiB  {}  {}  {}",
             device.device_path.display(),
@@ -44,14 +56,59 @@ fn main() -> ExitCode {
             device.name
         );
     }
+}
+
+fn interactive_preview(devices: &[BlockDevice]) -> ExitCode {
+    print_inventory(devices);
+    if devices.is_empty() {
+        eprintln!("No disk is available to preview.");
+        return ExitCode::FAILURE;
+    }
+
     println!();
-    println!("Preview a proposed UEFI layout with: nova-installer --plan /dev/DEVICE");
-    println!("Safety: discovery only. No disks were opened for writing or changed.");
-    ExitCode::SUCCESS
+    println!("Select a disk by its list number. This step does not modify any disk.");
+    for (index, device) in devices.iter().enumerate() {
+        println!("  {}. {}", index + 1, device.device_path.display());
+    }
+    print!("Disk number (or q to cancel): ");
+    if io::stdout().flush().is_err() {
+        return ExitCode::FAILURE;
+    }
+
+    let mut selection = String::new();
+    if io::stdin().read_line(&mut selection).is_err() {
+        eprintln!("Could not read disk selection.");
+        return ExitCode::FAILURE;
+    }
+    let selection = selection.trim();
+    if selection.eq_ignore_ascii_case("q") {
+        println!("Cancelled. No disks were changed.");
+        return ExitCode::SUCCESS;
+    }
+    let Some(index) = parse_selection(selection, devices.len()) else {
+        eprintln!("Invalid selection. No disks were changed.");
+        return ExitCode::from(2);
+    };
+
+    let device = &devices[index];
+    println!();
+    println!("Selected disk: {}", device.device_path.display());
+    println!("Model: {}", device.model.as_deref().unwrap_or("model unavailable"));
+    println!("Capacity: {} bytes", device.size_bytes);
+    println!("The following layout is only a preview; nothing will be written.");
+    preview_plan(devices, Some(device.device_path.clone()))
+}
+
+fn parse_selection(value: &str, device_count: usize) -> Option<usize> {
+    let number = value.parse::<usize>().ok()?;
+    if number == 0 || number > device_count {
+        return None;
+    }
+    Some(number - 1)
 }
 
 fn preview_plan(
-    devices: &[nova_installer::BlockDevice],
+    devices: &[BlockDevice],
     requested: Option<std::path::PathBuf>,
 ) -> ExitCode {
     let Some(path) = requested else {
@@ -93,4 +150,20 @@ fn preview_plan(
     println!("PREVIEW ONLY: no partition table or filesystem has been changed.");
     println!("A future installer stage must show this summary and obtain explicit confirmation.");
     ExitCode::SUCCESS
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_selection;
+
+    #[test]
+    fn accepts_only_one_based_selections_in_range() {
+        assert_eq!(parse_selection("1", 3), Some(0));
+        assert_eq!(parse_selection("3", 3), Some(2));
+        assert_eq!(parse_selection("0", 3), None);
+        assert_eq!(parse_selection("4", 3), None);
+        assert_eq!(parse_selection("abc", 3), None);
+        assert_eq!(parse_selection("-1", 3), None);
+        assert_eq!(parse_selection("1 ", 3), Some(0));
+    }
 }
