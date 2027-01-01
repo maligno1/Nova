@@ -242,54 +242,53 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
 
     loop {
         let status = winit.dispatch_new_events(|event| match event {
-                WinitEvent::Input(InputEvent::Keyboard { event }) => {
-                    keyboard.input::<(), _>(
-                        &mut state,
-                        event.key_code(),
-                        event.state(),
-                        0.into(),
-                        event.time_msec(),
-                        |_, _, _| FilterResult::Forward,
-                    );
-                }
-                WinitEvent::Input(InputEvent::PointerMotion { event }) => {
-                    let location = state.pointer.current_location() + event.delta();
-                    let under = state.surface_under(location);
-                    let pointer = state.pointer.clone();
-                    pointer.motion(
-                        &mut state,
-                        under,
-                        &MotionEvent {
-                            location,
-                            serial: SERIAL_COUNTER.next_serial(),
-                            time: event.time_msec(),
-                        },
-                    );
-                    pointer.frame(&mut state);
-                }
-                WinitEvent::Input(InputEvent::PointerButton { event }) => {
-                    let serial = SERIAL_COUNTER.next_serial();
-                    let state_button = wl_pointer::ButtonState::from(event.state());
-                    if state_button == wl_pointer::ButtonState::Pressed {
-                        if let Some((surface, _)) = state.pointer.current_focus() {
-                            keyboard.set_focus(&mut state, Some(surface), serial);
-                        }
+            WinitEvent::Input(InputEvent::Keyboard { event }) => {
+                keyboard.input::<(), _>(
+                    &mut state,
+                    event.key_code(),
+                    event.state(),
+                    0.into(),
+                    event.time_msec(),
+                    |_, _, _| FilterResult::Forward,
+                );
+            }
+            WinitEvent::Input(InputEvent::PointerMotion { event }) => {
+                let location = state.pointer.current_location() + event.delta();
+                let under = state.surface_under(location);
+                let pointer = state.pointer.clone();
+                pointer.motion(
+                    &mut state,
+                    under,
+                    &MotionEvent {
+                        location,
+                        serial: SERIAL_COUNTER.next_serial(),
+                        time: event.time_msec(),
+                    },
+                );
+                pointer.frame(&mut state);
+            }
+            WinitEvent::Input(InputEvent::PointerButton { event }) => {
+                let serial = SERIAL_COUNTER.next_serial();
+                let state_button = wl_pointer::ButtonState::from(event.state());
+                if state_button == wl_pointer::ButtonState::Pressed {
+                    if let Some((surface, _)) = state.pointer.current_focus() {
+                        keyboard.set_focus(&mut state, Some(surface), serial);
                     }
-                    let pointer = state.pointer.clone();
-                    pointer.button(
-                        &mut state,
-                        &ButtonEvent {
-                            button: event.button_code(),
-                            state: state_button
-                                .try_into()
-                                .expect("valid pointer button state"),
-                            serial,
-                            time: event.time_msec(),
-                        },
-                    );
-                    pointer.frame(&mut state);
                 }
-                _ => {}
+                let pointer = state.pointer.clone();
+                pointer.button(
+                    &mut state,
+                    &ButtonEvent {
+                        button: event.button_code(),
+                        state: state_button
+                            .try_into()
+                            .expect("valid pointer button state"),
+                        serial,
+                        time: event.time_msec(),
+                    },
+                );
+                pointer.frame(&mut state);
+            }
             _ => {}
         });
 
