@@ -16,8 +16,8 @@ Este seguimiento distingue lo implementado de lo que todavía está en desarroll
 |---|---|---|
 | Base Arch Linux / Archiso | Parcial | Perfil live AMD x86_64, paquetes base y flujo de construcción de ISO en GitHub Actions. |
 | Workspace Rust | Hecho | Crates `nova-core`, `nova-compositor`, `nova-session`, `nova-doctor` y `nova-installer`. |
-| Compositor Wayland | Parcial | Prototipo Smithay/Winit anidado; xdg-shell/SHM, foco y activación, clic para elevar, Alt+arrastrar, redimensionado xdg, Alt+Tab y cuatro escritorios con Ctrl+Alt+F1..F4. Alt+F4 solicita cierre xdg. La CI pasó en `12872a33`; el último ajuste para cancelar arrastre/redimensionado al destruir una ventana está pendiente de CI. |
-| Sesión de escritorio / shell NOVA | Pendiente | El gestor de ventanas anidado sigue siendo la prioridad inmediata. Después se implementarán panel, lanzador, dock, configuración y aplicaciones propias. Todavía no existe un shell visible completo. |
+| Compositor Wayland | Parcial | Prototipo Smithay/Winit anidado; xdg-shell/SHM, foco y activación, clic para elevar, Alt+arrastrar, redimensionado xdg, Alt+Tab y cuatro escritorios con Ctrl+Alt+F1..F4. Alt+F4 solicita cierre xdg. La CI Rust y la construcción/arranque UEFI en QEMU pasaron en `7db7917b`; el compositor sigue siendo anidado y experimental. |
+| Sesión de escritorio / shell NOVA | Pendiente | El gestor de ventanas anidado tiene foco, movimiento, redimensionado y escritorios virtuales. La siguiente etapa es integrar wlr-layer-shell y después construir panel, lanzador y dock. Todavía no existe un shell visible completo. |
 | Backend gráfico DRM/KMS | Pendiente | No hay sesión de compositor nativa sobre la GPU/VT; el backend actual es anidado sobre Winit. |
 | Diagnóstico AMD | Parcial | Herramienta de diagnóstico de solo lectura para detectar información de AMD, nodos DRM y Vulkan; falta validación exhaustiva en hardware real. |
 | Instalador | Parcial | Inventario de discos de solo lectura; falla de forma conservadora si no puede determinar si una entrada sysfs es una partición; protege discos asociados a sistemas de archivos montados, device-mapper y swap activa. Calcula geometría GPT UEFI 512n/4Kn alineada a 1 MiB y respeta el tamaño raíz solicitado. Capacidades desconocidas no se aceptan. No particiona, formatea ni instala. |
@@ -43,7 +43,7 @@ Este seguimiento distingue lo implementado de lo que todavía está en desarroll
 
 ### Estado de CI
 
-La CI Rust y la construcción/arranque UEFI de la ISO pasaron en `12872a33`: [CI Rust](https://github.com/maligno1/Nova/actions/runs/53196668210) y [CI ISO](https://github.com/maligno1/Nova/actions/runs/53196668053). El commit posterior `eb76de7c` cancela las operaciones de arrastre/redimensionado si se destruye la ventana correspondiente; sus workflows están en ejecución. La compilación y el arranque en QEMU no sustituyen la validación en hardware AMD real ni demuestran un escritorio completo.
+La CI Rust y la construcción/arranque UEFI de la ISO pasaron en `7db7917b`: [CI Rust](https://github.com/maligno1/Nova/actions/runs/53213936036) y [CI ISO](https://github.com/maligno1/Nova/actions/runs/53213936095). La compilación y el arranque en QEMU no sustituyen la validación en hardware AMD real ni demuestran un escritorio completo.
 
 ## Principios
 
