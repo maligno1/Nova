@@ -622,7 +622,8 @@ impl NovaState {
                 if !geometry.to_f64().contains(location) {
                     return None;
                 }
-                layer.surface_under(location - geometry.loc.to_f64(), WindowSurfaceType::ALL)
+                layer
+                    .surface_under(location - geometry.loc.to_f64(), WindowSurfaceType::ALL)
                     .map(|(surface, surface_location)| {
                         (surface, (surface_location + geometry.loc).to_f64())
                     })
