@@ -39,9 +39,11 @@ Estado de integración en el compositor anidado:
 - [x] Enviar el configure inicial después del primer commit y organizar las capas antes de calcular su geometría.
 - [x] Renderizar mediante `Space::render_elements_for_output`, que incluye superficies layer-shell y respeta su orden respecto a las ventanas.
 - [x] Enviar frame callbacks a las superficies layer-shell mapeadas.
+- [x] Incluir las capas en el hit-testing del puntero, respetando su orden de apilado.
+- [x] Permitir foco de teclado al pulsar superficies que declaran interactividad de teclado.
 - [x] Verificar en el smoke test que el compositor anuncia `wl_output` y `zwlr_layer_shell_v1`.
 - [ ] Prueba de integración que cree una superficie layer-shell real, reconozca configure y presente un búfer.
-- [ ] Integrar hit-testing, foco de teclado y popups de layer-shell.
+- [ ] Completar la política de foco exclusivo y los popups de layer-shell.
 - [ ] Sincronizar el modo lógico con el tamaño/escala real de la ventana Winit.
 
 Implementación restante:
