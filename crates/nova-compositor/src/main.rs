@@ -17,32 +17,31 @@ use smithay::{
     },
     delegate_compositor, delegate_data_device, delegate_layer_shell, delegate_output,
     delegate_seat, delegate_shm, delegate_xdg_shell,
-    desktop::{layer_map_for_output, LayerSurface, Space, Window, WindowSurfaceType},
-    output::{Mode, Output, PhysicalProperties, Scale, Subpixel},
-
+    desktop::{LayerSurface, Space, Window, WindowSurfaceType, layer_map_for_output},
     input::{
         Seat, SeatHandler, SeatState,
         keyboard::{FilterResult, XkbConfig},
         pointer::{AxisFrame, ButtonEvent, MotionEvent, PointerHandle},
     },
+    output::{Mode, Output, PhysicalProperties, Scale, Subpixel},
     reexports::wayland_server::{Display, protocol::wl_seat},
     utils::{Logical, Point, Rectangle, SERIAL_COUNTER, Serial, Size, Transform},
     wayland::{
-        output::OutputHandler,
-        shell::wlr_layer::{
-            Layer, LayerSurface as WlrLayerSurface, LayerSurfaceData, WlrLayerShellHandler,
-            WlrLayerShellState,
-        },
         buffer::BufferHandler,
         compositor::{
             CompositorClientState, CompositorHandler, CompositorState, SurfaceAttributes,
             TraversalAction, get_parent, is_sync_subsurface, with_surface_tree_downward,
         },
+        output::OutputHandler,
         selection::{
             SelectionHandler,
             data_device::{
                 ClientDndGrabHandler, DataDeviceHandler, DataDeviceState, ServerDndGrabHandler,
             },
+        },
+        shell::wlr_layer::{
+            Layer, LayerSurface as WlrLayerSurface, LayerSurfaceData, WlrLayerShellHandler,
+            WlrLayerShellState,
         },
         shell::xdg::{
             PopupSurface, PositionerState, ToplevelSurface, XdgShellHandler, XdgShellState,
@@ -149,7 +148,10 @@ impl WlrLayerShellHandler for NovaState {
             .cloned()
         {
             map.unmap_layer(&layer);
-            tracing::info!(namespace = layer.namespace(), "NOVA: unmapped layer surface");
+            tracing::info!(
+                namespace = layer.namespace(),
+                "NOVA: unmapped layer surface"
+            );
         }
     }
 }
@@ -334,19 +336,18 @@ impl CompositorHandler for NovaState {
         let layer = {
             let mut map = layer_map_for_output(&self.output);
             map.arrange();
-            map.layer_for_surface(surface, WindowSurfaceType::TOPLEVEL).cloned()
+            map.layer_for_surface(surface, WindowSurfaceType::TOPLEVEL)
+                .cloned()
         };
         if let Some(layer) = layer {
-            let initial_configure_sent = smithay::wayland::compositor::with_states(
-                surface,
-                |states| {
+            let initial_configure_sent =
+                smithay::wayland::compositor::with_states(surface, |states| {
                     states
                         .data_map
                         .get::<LayerSurfaceData>()
                         .map(|data| data.lock().unwrap().initial_configure_sent)
                         .unwrap_or(false)
-                },
-            );
+                });
             if !initial_configure_sent {
                 layer.layer_surface().send_configure();
             }
