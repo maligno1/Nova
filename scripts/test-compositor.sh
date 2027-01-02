@@ -100,7 +100,7 @@ if ! WAYLAND_DISPLAY="${NOVA_WAYLAND_SOCKET}" timeout 30s wayland-info >"${INFO_
     cat "${LOG_FILE}" >&2
     exit 1
 fi
-for interface in wl_compositor wl_shm wl_seat xdg_wm_base; do
+for interface in wl_compositor wl_shm wl_seat wl_output xdg_wm_base zwlr_layer_shell_v1; do
     if ! grep -q "interface: .${interface}." "${INFO_FILE}"; then
         echo "Required Wayland global was not advertised: ${interface}" >&2
         cat "${INFO_FILE}" >&2
