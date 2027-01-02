@@ -33,9 +33,20 @@ El orden de trabajo acordado es **escritorio primero, instalador después**. La 
 
 Se adopta **wlr-layer-shell** como protocolo para panel, fondo y superficies del shell. Smithay 0.7.1 incluye `WlrLayerShellState`, `WlrLayerShellHandler`, `LayerSurface` y `delegate_layer_shell!`; el protocolo está disponible en la versión fijada. Esto es una decisión de arquitectura, no una afirmación de que ya exista un panel.
 
-Implementación por etapas:
-1. Exponer el global layer-shell y gestionar el ciclo de vida/configure/ack de superficies.
-2. Integrar las superficies en el mapa de capas por salida y en el renderizado/daño del compositor anidado.
+Estado de integración en el compositor anidado:
+- [x] Exponer el global `zwlr_layer_shell_v1` junto con una salida lógica `NOVA-1`.
+- [x] Registrar y retirar superficies layer-shell en el `LayerMap` de la salida.
+- [x] Enviar el configure inicial después del primer commit y organizar las capas antes de calcular su geometría.
+- [x] Renderizar mediante `Space::render_elements_for_output`, que incluye superficies layer-shell y respeta su orden respecto a las ventanas.
+- [x] Enviar frame callbacks a las superficies layer-shell mapeadas.
+- [x] Verificar en el smoke test que el compositor anuncia `wl_output` y `zwlr_layer_shell_v1`.
+- [ ] Prueba de integración que cree una superficie layer-shell real, reconozca configure y presente un búfer.
+- [ ] Integrar hit-testing, foco de teclado y popups de layer-shell.
+- [ ] Sincronizar el modo lógico con el tamaño/escala real de la ventana Winit.
+
+Implementación restante:
+1. Completar la interacción de superficies layer-shell (pointer, teclado y popups).
+2. Añadir un cliente de prueba layer-shell y validar configure/ack/búfer en CI.
 3. Implementar el cliente shell NOVA separado del compositor.
 4. Añadir panel superior/reloj, fondo, lanzador y dock.
 5. Probar foco, exclusión de zona, teclado y cierre/reinicio del shell.
