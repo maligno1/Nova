@@ -142,11 +142,11 @@ impl WlrLayerShellHandler for NovaState {
 
     fn layer_destroyed(&mut self, surface: WlrLayerSurface) {
         let mut map = layer_map_for_output(&self.output);
-        if let Some(layer) = map
+        let layer = map
             .layers()
             .find(|layer| layer.layer_surface() == &surface)
-            .cloned()
-        {
+            .cloned();
+        if let Some(layer) = layer {
             map.unmap_layer(&layer);
             tracing::info!(
                 namespace = layer.namespace(),
@@ -622,11 +622,7 @@ impl NovaState {
                 if !geometry.to_f64().contains(location) {
                     return None;
                 }
-                layer
-                    .surface_under(
-                        location - geometry.loc.to_f64(),
-                        WindowSurfaceType::ALL,
-                    )
+                layer.surface_under(location - geometry.loc.to_f64(), WindowSurfaceType::ALL)
                     .map(|(surface, surface_location)| {
                         (surface, (surface_location + geometry.loc).to_f64())
                     })
@@ -915,9 +911,7 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                             .space
                             .layer_for_surface(&root, WindowSurfaceType::ALL)
                             .is_some_and(|layer| layer.can_receive_keyboard_focus());
-                        if accepts_keyboard
-                            && let Some(keyboard) = state.seat.get_keyboard()
-                        {
+                        if accepts_keyboard && let Some(keyboard) = state.seat.get_keyboard() {
                             keyboard.set_focus(&mut state, Some(root), serial);
                         }
                     }
@@ -958,8 +952,7 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
             let sync_point = frame.finish()?;
             renderer.wait(&sync_point)?;
 
-            let frame_time =
-                u32::try_from(start_time.elapsed().as_millis()).unwrap_or(u32::MAX);
+            let frame_time = u32::try_from(start_time.elapsed().as_millis()).unwrap_or(u32::MAX);
             for surface in state.xdg_shell_state.toplevel_surfaces() {
                 send_frame_callbacks(surface.wl_surface(), frame_time);
             }
