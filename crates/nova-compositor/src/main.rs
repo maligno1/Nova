@@ -612,6 +612,30 @@ impl NovaState {
         &self,
         location: Point<f64, Logical>,
     ) -> Option<(WlSurface, Point<f64, Logical>)> {
+        // Layer surfaces sit above or below normal toplevels according to
+        // their protocol layer. Test them first in reverse stacking order so
+        // panels and overlays receive pointer events instead of windows below.
+        let layer_surface = {
+            let map = layer_map_for_output(&self.output);
+            map.layers().rev().find_map(|layer| {
+                let geometry = map.layer_geometry(layer)?;
+                if !geometry.to_f64().contains(location) {
+                    return None;
+                }
+                layer
+                    .surface_under(
+                        location - geometry.loc.to_f64(),
+                        WindowSurfaceType::ALL,
+                    )
+                    .map(|(surface, surface_location)| {
+                        (surface, (surface_location + geometry.loc).to_f64())
+                    })
+            })
+        };
+        if layer_surface.is_some() {
+            return layer_surface;
+        }
+
         self.space
             .element_under(location)
             .and_then(|(window, window_location)| {
@@ -882,6 +906,19 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                                 pointer_origin: state.pointer.current_location(),
                                 window_origin,
                             });
+                        }
+                    } else {
+                        // Layer-shell keyboard focus is opt-in. OnDemand
+                        // surfaces receive focus when clicked; surfaces with
+                        // no keyboard interactivity remain pointer-only.
+                        let accepts_keyboard = state
+                            .space
+                            .layer_for_surface(&root, WindowSurfaceType::ALL)
+                            .is_some_and(|layer| layer.can_receive_keyboard_focus());
+                        if accepts_keyboard
+                            && let Some(keyboard) = state.seat.get_keyboard()
+                        {
+                            keyboard.set_focus(&mut state, Some(root), serial);
                         }
                     }
                 }
