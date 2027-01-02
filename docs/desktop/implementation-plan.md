@@ -1,52 +1,63 @@
 # NOVA Desktop — plan de implementación
 
-Estado: compositor anidado experimental disponible. El escritorio completo y la sesión gráfica nativa todavía no existen.
+Estado: compositor Wayland anidado experimental disponible y validado por CI. El escritorio completo y la sesión gráfica nativa todavía no existen.
 
 ## Prioridad del proyecto
 
-El orden de trabajo acordado es **escritorio primero, instalador después**. La vista previa del instalador se conserva como código no destructivo, pero no se ampliará hasta que el escritorio y la sesión live estén suficientemente integrados.
-
-## Objetivo
-
-Construir una sesión Wayland propia en Rust, con shell y aplicaciones NOVA, sin depender de KDE Plasma ni GNOME. El desarrollo se realiza primero en modo anidado para iterar sin sustituir la sesión del sistema anfitrión. El backend DRM/KMS se incorpora cuando el comportamiento de ventanas, entrada y renderizado esté probado.
+El orden de trabajo acordado es **escritorio primero, instalador después**. La ISO live se conserva como plataforma de pruebas; que arranque no significa que el escritorio esté terminado.
 
 ## Base técnica
 
 - Smithay 0.7.1 fijado a la versión upstream.
-- Backend inicial: Winit anidado.
+- Backend actual: Winit anidado con GLES.
 - Backend objetivo: DRM/udev con libseat/logind.
-- El compositor upstream Anvil es referencia técnica, no se distribuirá como si fuera un escritorio NOVA terminado.
-- El renderizado actual usa Smithay Space y GLES; la prueba Xvfb omite el intercambio EGL final por una limitación del runner.
+- El compositor actual no es todavía una sesión nativa DRM/KMS.
+- El renderizado actual usa Smithay Space; la prueba Xvfb omite el intercambio EGL final por una limitación del runner.
 
-## Funciones del gestor de ventanas
+## Gestor de ventanas — estado validado por CI
 
-1. Mapear y desmapear superficies xdg-shell.
-2. Mantener una única ventana activa y sincronizar el estado Activated con los clientes.
-3. Enfocar y elevar ventanas mediante clic.
-4. Enviar solicitudes xdg_toplevel.close mediante Alt+F4.
-5. Añadir movimiento, redimensionado, maximización y mosaico.
-6. Incorporar escritorios virtuales y navegación por teclado.
+- [x] Crear y mapear superficies xdg-shell con búferes SHM.
+- [x] Mantener el estado Activated y el foco de teclado.
+- [x] Elevar ventanas al hacer clic.
+- [x] Solicitar cierre xdg con Alt+F4.
+- [x] Mover ventanas con Alt+arrastrar.
+- [x] Redimensionar desde bordes y esquinas.
+- [x] Alt+Tab para recorrer ventanas.
+- [x] Cuatro escritorios virtuales con Ctrl+Alt+F1..F4.
+- [x] Recordar la última ventana enfocada por escritorio y usar fallback si ya no existe.
+- [ ] Maximizar y mosaico.
+- [ ] Pruebas de integración específicas de movimiento, resize y workspaces.
+- [ ] Revisar límites min/max declarados por clientes y frecuencia de configure durante resize.
 
-## Shell NOVA
+## Arquitectura del shell NOVA
 
-El primer shell propio deberá incluir:
+Se adopta **wlr-layer-shell** como protocolo para panel, fondo y superficies del shell. Smithay 0.7.1 incluye `WlrLayerShellState`, `WlrLayerShellHandler`, `LayerSurface` y `delegate_layer_shell!`; el protocolo está disponible en la versión fijada. Esto es una decisión de arquitectura, no una afirmación de que ya exista un panel.
+
+Implementación por etapas:
+1. Exponer el global layer-shell y gestionar el ciclo de vida/configure/ack de superficies.
+2. Integrar las superficies en el mapa de capas por salida y en el renderizado/daño del compositor anidado.
+3. Implementar el cliente shell NOVA separado del compositor.
+4. Añadir panel superior/reloj, fondo, lanzador y dock.
+5. Probar foco, exclusión de zona, teclado y cierre/reinicio del shell.
+
+El backend Winit actual no ofrece aún la arquitectura multi-output nativa. La primera integración usará una salida lógica de desarrollo; DRM/KMS y hotplug se abordarán después, sin fingir soporte multi-monitor.
+
+## Componentes visuales previstos
+
 - Fondo e identidad visual NOVA.
 - Panel superior con reloj y estado de sesión.
 - Lanzador de aplicaciones.
-- Lista de ventanas/dock y controles básicos.
-- Terminal y explorador de archivos.
+- Dock/lista de ventanas.
 - Notificaciones y ajustes rápidos.
-- Integración con NOVA Doctor.
-
-Se evaluará layer-shell para superficies del shell. Hasta tenerlo integrado, no se afirmará que existe un panel funcional.
+- Terminal, explorador de archivos e integración de NOVA Doctor en fases posteriores.
 
 ## Secuencia de ingeniería
 
 1. Mantener el compositor anidado como entorno seguro de desarrollo.
-2. Validar con clientes Wayland reales el ciclo de vida, activación, foco y cierre de ventanas.
-3. Implementar movimiento, redimensionado y atajos de ventanas; ampliar las pruebas de integración.
-4. Crear el shell NOVA y sus componentes visuales.
-5. Integrar aplicaciones esenciales y una sesión de usuario no privilegiada.
+2. Integrar y probar el protocolo layer-shell en Smithay.
+3. Integrar las superficies layer en layout, input y renderizado.
+4. Crear el shell NOVA como cliente Wayland independiente.
+5. Integrar aplicaciones esenciales y sesión de usuario no privilegiada.
 6. Implementar DRM/KMS, gestión de VT/sesión, enumeración de salidas e input nativo.
 7. Iniciar el escritorio NOVA desde la ISO live y probarlo en VM y hardware AMD.
 
@@ -54,7 +65,7 @@ Se evaluará layer-shell para superficies del shell. Hasta tenerlo integrado, no
 
 - CI compila, formatea, analiza con Clippy y prueba el workspace con `--locked`.
 - Un cliente Wayland crea un toplevel, recibe configure, presenta un búfer SHM y recibe entrada solo cuando tiene el foco.
-- La activación se sincroniza entre ventanas; Alt+F4 genera una solicitud xdg de cierre.
+- Las superficies layer-shell se configuran, reconocen y renderizan en el orden correcto.
 - El shell dispone de panel, lanzador, lista de ventanas y navegación por teclado.
 - La sesión nativa inicia sin escritorio anfitrión y recupera limpiamente de errores.
 - La salida física se valida con registro de GPU, kernel, Mesa y pantalla.
