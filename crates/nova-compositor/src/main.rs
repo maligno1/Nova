@@ -15,8 +15,11 @@ use smithay::{
         renderer::{Color32F, Frame, Renderer, gles::GlesRenderer, utils::draw_render_elements},
         winit::{self, WinitEvent},
     },
-    delegate_compositor, delegate_data_device, delegate_seat, delegate_shm, delegate_xdg_shell,
-    desktop::{Space, Window, WindowSurfaceType},
+    delegate_compositor, delegate_data_device, delegate_layer_shell, delegate_output,
+    delegate_seat, delegate_shm, delegate_xdg_shell,
+    desktop::{layer_map_for_output, LayerSurface, Space, Window, WindowSurfaceType},
+    output::{Mode, Output, PhysicalProperties, Scale, Subpixel},
+
     input::{
         Seat, SeatHandler, SeatState,
         keyboard::{FilterResult, XkbConfig},
@@ -25,6 +28,11 @@ use smithay::{
     reexports::wayland_server::{Display, protocol::wl_seat},
     utils::{Logical, Point, Rectangle, SERIAL_COUNTER, Serial, Size, Transform},
     wayland::{
+        output::OutputHandler,
+        shell::wlr_layer::{
+            Layer, LayerSurface as WlrLayerSurface, LayerSurfaceData, WlrLayerShellHandler,
+            WlrLayerShellState,
+        },
         buffer::BufferHandler,
         compositor::{
             CompositorClientState, CompositorHandler, CompositorState, SurfaceAttributes,
@@ -46,7 +54,7 @@ use wayland_protocols::xdg::shell::server::xdg_toplevel;
 use wayland_server::{
     Client, ListeningSocket,
     backend::{ClientData, ClientId, DisconnectReason},
-    protocol::{wl_buffer, wl_pointer, wl_surface::WlSurface},
+    protocol::{wl_buffer, wl_output, wl_pointer, wl_surface::WlSurface},
 };
 
 const WORKSPACE_COUNT: usize = 4;
@@ -54,6 +62,8 @@ const WORKSPACE_COUNT: usize = 4;
 struct NovaState {
     compositor_state: CompositorState,
     xdg_shell_state: XdgShellState,
+    layer_shell_state: WlrLayerShellState,
+    output: Output,
     shm_state: ShmState,
     seat_state: SeatState<Self>,
     data_device_state: DataDeviceState,
@@ -103,6 +113,45 @@ impl ClientData for NovaClientState {
 
 impl BufferHandler for NovaState {
     fn buffer_destroyed(&mut self, _buffer: &wl_buffer::WlBuffer) {}
+}
+
+impl OutputHandler for NovaState {}
+
+impl WlrLayerShellHandler for NovaState {
+    fn shell_state(&mut self) -> &mut WlrLayerShellState {
+        &mut self.layer_shell_state
+    }
+
+    fn new_layer_surface(
+        &mut self,
+        surface: WlrLayerSurface,
+        requested_output: Option<wl_output::WlOutput>,
+        _layer: Layer,
+        namespace: String,
+    ) {
+        let output = requested_output
+            .as_ref()
+            .and_then(Output::from_resource)
+            .unwrap_or_else(|| self.output.clone());
+        let mut map = layer_map_for_output(&output);
+        if let Err(error) = map.map_layer(&LayerSurface::new(surface, namespace.clone())) {
+            tracing::error!(namespace, %error, "NOVA: failed to map layer surface");
+        } else {
+            tracing::info!(namespace, "NOVA: mapped layer surface");
+        }
+    }
+
+    fn layer_destroyed(&mut self, surface: WlrLayerSurface) {
+        let mut map = layer_map_for_output(&self.output);
+        if let Some(layer) = map
+            .layers()
+            .find(|layer| layer.layer_surface() == &surface)
+            .cloned()
+        {
+            map.unmap_layer(&layer);
+            tracing::info!(namespace = layer.namespace(), "NOVA: unmapped layer surface");
+        }
+    }
 }
 
 impl XdgShellHandler for NovaState {
@@ -278,6 +327,30 @@ impl CompositorHandler for NovaState {
     fn commit(&mut self, surface: &WlSurface) {
         smithay::backend::renderer::utils::on_commit_buffer_handler::<Self>(surface);
         tracing::info!("NOVA: Wayland surface committed");
+
+        // Layer-shell clients must receive their initial configure only after
+        // the first surface commit. Arrange the output first so exclusive
+        // zones and the compositor-selected surface size are respected.
+        let layer = {
+            let mut map = layer_map_for_output(&self.output);
+            map.arrange();
+            map.layer_for_surface(surface, WindowSurfaceType::TOPLEVEL).cloned()
+        };
+        if let Some(layer) = layer {
+            let initial_configure_sent = smithay::wayland::compositor::with_states(
+                surface,
+                |states| {
+                    states
+                        .data_map
+                        .get::<LayerSurfaceData>()
+                        .map(|data| data.lock().unwrap().initial_configure_sent)
+                        .unwrap_or(false)
+                },
+            );
+            if !initial_configure_sent {
+                layer.layer_surface().send_configure();
+            }
+        }
 
         if !is_sync_subsurface(surface) {
             let mut root = surface.clone();
@@ -567,6 +640,28 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
     let dh = display.handle();
 
     let compositor_state = CompositorState::new::<NovaState>(&dh);
+    let layer_shell_state = WlrLayerShellState::new::<NovaState>(&dh);
+    let output = Output::new(
+        "NOVA-1".into(),
+        PhysicalProperties {
+            size: (0, 0).into(),
+            subpixel: Subpixel::Unknown,
+            make: "NOVA".into(),
+            model: "Nested development output".into(),
+        },
+    );
+    let output_mode = Mode {
+        size: (1280, 720).into(),
+        refresh: 60_000,
+    };
+    output.set_preferred(output_mode);
+    output.change_current_state(
+        Some(output_mode),
+        Some(Transform::Normal),
+        Some(Scale::Integer(1)),
+        Some((0, 0).into()),
+    );
+    let _output_global = output.create_global::<NovaState>(&dh);
     let shm_state = ShmState::new::<NovaState>(&dh, Vec::new());
     let mut seat_state = SeatState::new();
     let mut seat = seat_state.new_wl_seat(&dh, "nova-seat");
@@ -575,12 +670,18 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
     let mut state = NovaState {
         compositor_state,
         xdg_shell_state: XdgShellState::new::<NovaState>(&dh),
+        layer_shell_state,
+        output: output.clone(),
         shm_state,
         seat_state,
         data_device_state: DataDeviceState::new::<NovaState>(&dh),
         seat,
         pointer,
-        space: Space::default(),
+        space: {
+            let mut space = Space::default();
+            space.map_output(&output, (0, 0));
+            space
+        },
         managed_windows: Vec::new(),
         active_workspace: 0,
         workspace_focus: vec![None; WORKSPACE_COUNT],
@@ -987,6 +1088,8 @@ fn send_frame_callbacks(surface: &WlSurface, time: u32) {
 }
 
 delegate_xdg_shell!(NovaState);
+delegate_layer_shell!(NovaState);
+delegate_output!(NovaState);
 delegate_compositor!(NovaState);
 delegate_shm!(NovaState);
 delegate_seat!(NovaState);
