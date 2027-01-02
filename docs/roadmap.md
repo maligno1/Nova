@@ -26,6 +26,7 @@ La prioridad acordada es **construir primero el escritorio NOVA y desarrollar el
 - [x] Redimensionado interactivo xdg_toplevel desde bordes y esquinas.
 - [x] Cuatro escritorios virtuales y atajos Ctrl+Alt+F1..F4.
 - [x] Alt+Tab para recorrer ventanas del escritorio activo.
+- [x] Recordar el foco por escritorio y restaurarlo con fallback seguro.
 - [ ] Maximizar y mosaico.
 - [ ] Pruebas de integración específicas para movimiento, redimensionado y cambio de escritorio.
 - [ ] Atajos configurables desde ajustes.
@@ -34,6 +35,7 @@ La prioridad acordada es **construir primero el escritorio NOVA y desarrollar el
 
 ## Fase 2 — Shell propio NOVA
 
+- [ ] Integrar wlr-layer-shell en el compositor (siguiente hito técnico).
 - [ ] Fondo e identidad visual.
 - [ ] Panel superior, reloj y estado de sesión.
 - [ ] Lanzador de aplicaciones.
