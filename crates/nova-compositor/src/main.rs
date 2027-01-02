@@ -912,9 +912,12 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                 Size::<f64, Logical>::new(f64::from(size.w) / scale, f64::from(size.h) / scale)
                     .to_i32_round();
             let region = Rectangle::from_size(logical_size);
+            // Render against the mapped output rather than an arbitrary region.
+            // Smithay's output-specific path includes layer-shell surfaces and
+            // orders them around normal toplevel windows by their layer.
             let elements = state
                 .space
-                .render_elements_for_region(renderer, &region, scale, 1.0);
+                .render_elements_for_output(renderer, &state.output, 1.0)?;
 
             let mut frame = renderer.render(&mut framebuffer, size, Transform::Flipped180)?;
             frame.clear(Color32F::new(0.025, 0.035, 0.065, 1.0), &[damage])?;
@@ -922,11 +925,15 @@ fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
             let sync_point = frame.finish()?;
             renderer.wait(&sync_point)?;
 
+            let frame_time =
+                u32::try_from(start_time.elapsed().as_millis()).unwrap_or(u32::MAX);
             for surface in state.xdg_shell_state.toplevel_surfaces() {
-                send_frame_callbacks(
-                    surface.wl_surface(),
-                    u32::try_from(start_time.elapsed().as_millis()).unwrap_or(u32::MAX),
-                );
+                send_frame_callbacks(surface.wl_surface(), frame_time);
+            }
+            // Layer-shell clients (panel/background) need frame callbacks too;
+            // otherwise clients using frame pacing may stop repainting.
+            for layer in layer_map_for_output(&state.output).layers() {
+                send_frame_callbacks(layer.wl_surface(), frame_time);
             }
 
             if let Some(stream) = listener.accept()? {
